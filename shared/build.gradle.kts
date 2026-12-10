@@ -1,0 +1,53 @@
+import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
+
+plugins {
+    alias(libs.plugins.roam.kmp.compose)
+}
+
+// Composition root: the only module that sees every feature, data and platform module.
+kotlin {
+    targets.withType<KotlinNativeTarget>().configureEach {
+        binaries.framework {
+            baseName = "Shared"
+            isStatic = true
+        }
+    }
+
+    sourceSets {
+        commonMain.dependencies {
+            implementation(project(":core:common"))
+            implementation(project(":core:domain"))
+            implementation(project(":core:data"))
+            implementation(project(":core:database"))
+            implementation(project(":core:designsystem"))
+            implementation(project(":core:navigation"))
+
+            implementation(project(":feature:home"))
+            implementation(project(":feature:journal"))
+            implementation(project(":feature:capture"))
+            implementation(project(":feature:collections"))
+            implementation(project(":feature:search"))
+            implementation(project(":feature:settings"))
+
+            implementation(project(":platform:media"))
+            implementation(project(":platform:filesystem"))
+            implementation(project(":platform:permissions"))
+        }
+        getByName("desktopMain").dependencies {
+            implementation(compose.desktop.currentOs)
+        }
+    }
+}
+
+compose.desktop {
+    application {
+        mainClass = "com.example.roam.MainKt"
+
+        nativeDistributions {
+            targetFormats(TargetFormat.Dmg, TargetFormat.Msi)
+            packageName = "Roam"
+            packageVersion = "1.0.0"
+        }
+    }
+}
