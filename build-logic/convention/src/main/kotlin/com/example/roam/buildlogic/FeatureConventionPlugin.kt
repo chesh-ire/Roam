@@ -9,6 +9,7 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
  * Feature module: Compose UI, presentation-layer libraries, and the core modules
  * every feature is allowed to see (domain, design system, navigation).
  * Features never depend on data, database or other features.
+ * Each feature exposes a Koin module that declares its ViewModels.
  */
 class FeatureConventionPlugin : Plugin<Project> {
     override fun apply(target: Project) = with(target) {
@@ -21,6 +22,8 @@ class FeatureConventionPlugin : Plugin<Project> {
                 implementation(project(":core:navigation"))
                 implementation(libs.library("jetbrains-lifecycle-viewmodel-compose"))
                 implementation(libs.library("jetbrains-lifecycle-runtime-compose"))
+                implementation(libs.library("koin-core"))
+                implementation(libs.library("koin-compose-viewmodel"))
             }
         }
     }

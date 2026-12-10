@@ -7,8 +7,10 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(libs.sqldelight.runtime)
+            implementation(libs.koin.core)
         }
         androidMain.dependencies {
+            implementation(libs.koin.android)
             implementation(libs.sqldelight.android.driver)
         }
         iosMain.dependencies {

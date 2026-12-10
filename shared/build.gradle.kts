@@ -33,9 +33,16 @@ kotlin {
             implementation(project(":platform:media"))
             implementation(project(":platform:filesystem"))
             implementation(project(":platform:permissions"))
+
+            implementation(libs.koin.core)
+        }
+        getByName("desktopTest").dependencies {
+            implementation(libs.kotlin.test)
+            implementation(libs.koin.test)
         }
         getByName("desktopMain").dependencies {
             implementation(compose.desktop.currentOs)
+            implementation(libs.kotlinx.coroutines.swing) // Dispatchers.Main on desktop
         }
     }
 }
