@@ -15,9 +15,10 @@ internal val appModules: List<Module> = listOf(
 
 /**
  * Starts Koin once per process, from each platform's entry point.
- * [platformDeclaration] adds platform-only configuration such as `androidContext`.
+ * [platformDeclaration] adds platform-only configuration such as `androidContext`. It runs after
+ * [appModules] load, so modules it declares override app definitions (used by tests).
  */
 fun initKoin(platformDeclaration: KoinAppDeclaration = {}): KoinApplication = startKoin {
-    platformDeclaration()
     modules(appModules)
+    platformDeclaration()
 }

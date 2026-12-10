@@ -6,14 +6,15 @@ import app.cash.sqldelight.db.SqlSchema
 
 internal const val DATABASE_FILE_NAME = "roam.db"
 
-/** Synchronous SQLDelight schema, as generated for `RoamDatabase.Schema`. */
+/** Synchronous SQLDelight schema, as generated for [RoamDatabase.Schema]. */
 typealias RoamSqlSchema = SqlSchema<QueryResult.Value<Unit>>
 
 /**
- * Creates the platform [SqlDriver] for Roam's local database.
+ * Creates the platform [SqlDriver] for Roam's local database file.
  *
- * SQLDelight generates `RoamDatabase` from `.sq` files under `src/commonMain/sqldelight`.
- * Until the journal schema is added there, callers pass the schema explicitly.
+ * Every implementation must, when it opens the file, create the schema on a fresh database and
+ * run [RoamSqlSchema.migrate] on an older one (tracked through SQLite's `user_version`), and
+ * enable foreign key constraints.
  */
 fun interface DatabaseDriverFactory {
     fun createDriver(schema: RoamSqlSchema): SqlDriver

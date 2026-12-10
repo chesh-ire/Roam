@@ -1,0 +1,21 @@
+-- Schema version 1.
+-- Key/value facts about the local database itself (for example when it was created).
+-- Journal data does not belong here; it gets its own tables in the journal phase.
+CREATE TABLE metadata (
+    key TEXT NOT NULL PRIMARY KEY,
+    value TEXT NOT NULL
+);
+
+selectValue:
+SELECT value FROM metadata WHERE key = ?;
+
+selectAll:
+SELECT * FROM metadata ORDER BY key;
+
+-- INSERT OR REPLACE rather than ON CONFLICT ... DO UPDATE: the latter needs SQLite 3.24,
+-- newer than the SQLite shipped with Android minSdk 24.
+upsert:
+INSERT OR REPLACE INTO metadata(key, value) VALUES (?, ?);
+
+delete:
+DELETE FROM metadata WHERE key = ?;
