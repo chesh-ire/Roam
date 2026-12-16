@@ -1,14 +1,31 @@
 package com.example.roam.core.navigation
 
+import kotlinx.serialization.Serializable
+
 /**
  * Every destination in Roam. Features reference routes from here instead of
  * depending on each other, so cross-feature navigation never couples feature modules.
+ *
+ * The serializable type is the route: there are no route strings. A destination with arguments
+ * is a data class, e.g. `@Serializable data class JournalEntryDetail(val entryId: String) : RoamRoute`.
  */
+@Serializable
 sealed interface RoamRoute {
+    @Serializable
     data object Home : RoamRoute
+
+    @Serializable
     data object Journal : RoamRoute
+
+    @Serializable
     data object Capture : RoamRoute
+
+    @Serializable
     data object Collections : RoamRoute
+
+    @Serializable
     data object Search : RoamRoute
+
+    @Serializable
     data object Settings : RoamRoute
 }

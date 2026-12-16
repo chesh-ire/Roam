@@ -35,10 +35,12 @@ kotlin {
             implementation(project(":platform:permissions"))
 
             implementation(libs.koin.core)
+            implementation(libs.jetbrains.navigation.compose)
         }
         getByName("desktopTest").dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.koin.test)
+            implementation(libs.compose.ui.test)
         }
         getByName("desktopMain").dependencies {
             implementation(compose.desktop.currentOs)
