@@ -12,6 +12,7 @@ data class RoamSpacing(
     val md: Dp = 16.dp,
     val lg: Dp = 24.dp,
     val xl: Dp = 40.dp,
+    val xxl: Dp = 64.dp,
 )
 
 internal val LocalRoamSpacing = staticCompositionLocalOf { RoamSpacing() }
