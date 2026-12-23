@@ -3,6 +3,10 @@ package com.example.roam.di
 import com.example.roam.core.database.DatabaseDriverFactory
 import com.example.roam.core.database.DesktopDatabaseDriverFactory
 import com.example.roam.core.database.RoamDatabase
+import com.example.roam.core.domain.repository.AttachmentRepository
+import com.example.roam.core.domain.repository.CollectionRepository
+import com.example.roam.core.domain.repository.JournalEntryRepository
+import com.example.roam.core.domain.repository.TagRepository
 import com.example.roam.feature.home.HomeViewModel
 import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
@@ -37,5 +41,9 @@ class KoinGraphTest {
         }.koin
         assertNotNull(koin.get<HomeViewModel>())
         assertSame(koin.get<RoamDatabase>(), koin.get<RoamDatabase>())
+        assertSame(koin.get<JournalEntryRepository>(), koin.get<JournalEntryRepository>())
+        assertNotNull(koin.get<AttachmentRepository>())
+        assertNotNull(koin.get<CollectionRepository>())
+        assertNotNull(koin.get<TagRepository>())
     }
 }

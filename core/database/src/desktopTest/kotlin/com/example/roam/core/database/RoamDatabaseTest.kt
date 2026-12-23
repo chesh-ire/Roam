@@ -2,6 +2,7 @@ package com.example.roam.core.database
 
 import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlDriver
+import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import java.io.File
 import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
@@ -23,8 +24,8 @@ class RoamDatabaseTest {
     }
 
     @Test
-    fun `schema version is 1`() {
-        assertEquals(1L, RoamDatabase.Schema.version)
+    fun `schema version is 2`() {
+        assertEquals(2L, RoamDatabase.Schema.version)
     }
 
     @Test
@@ -57,6 +58,21 @@ class RoamDatabaseTest {
 
         val reopened = factory.createDatabase(openDriver())
         assertEquals("v", reopened.metadataQueries.selectValue("k").executeAsOne())
+    }
+
+    @Test
+    fun `version 1 database is migrated and keeps its data`() {
+        JdbcSqliteDriver("jdbc:sqlite:${File(directory, DATABASE_FILE_NAME)}").use { driver ->
+            driver.execute(null, "CREATE TABLE metadata (key TEXT NOT NULL PRIMARY KEY, value TEXT NOT NULL)", 0)
+            driver.execute(null, "INSERT INTO metadata VALUES ('k', 'v')", 0)
+            driver.execute(null, "PRAGMA user_version = 1", 0)
+        }
+
+        val driver = openDriver()
+        val database = factory.createDatabase(driver)
+        assertEquals(2L, driver.pragmaLong("user_version"))
+        assertEquals("v", database.metadataQueries.selectValue("k").executeAsOne())
+        assertEquals(emptyList(), database.journalEntryQueries.selectAll().executeAsList())
     }
 
     private fun SqlDriver.pragmaLong(name: String): Long =

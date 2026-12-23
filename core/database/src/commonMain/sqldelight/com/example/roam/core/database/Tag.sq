@@ -1,0 +1,24 @@
+-- normalized_name is the tag's identity (the domain's Tag.normalize).
+CREATE TABLE tag (
+    id TEXT NOT NULL PRIMARY KEY,
+    name TEXT NOT NULL,
+    normalized_name TEXT NOT NULL UNIQUE
+);
+
+insertOrIgnore:
+INSERT OR IGNORE INTO tag(id, name, normalized_name) VALUES (?, ?, ?);
+
+delete:
+DELETE FROM tag WHERE id = ?;
+
+selectByNormalizedName:
+SELECT * FROM tag WHERE normalized_name = ?;
+
+selectAll:
+SELECT * FROM tag ORDER BY normalized_name;
+
+selectByEntry:
+SELECT tag.* FROM tag
+JOIN entry_tag ON entry_tag.tag_id = tag.id
+WHERE entry_tag.entry_id = ?
+ORDER BY tag.normalized_name;

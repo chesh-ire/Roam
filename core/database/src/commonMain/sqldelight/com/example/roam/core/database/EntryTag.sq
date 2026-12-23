@@ -1,0 +1,18 @@
+CREATE TABLE entry_tag (
+    entry_id TEXT NOT NULL REFERENCES journal_entry(id) ON DELETE CASCADE,
+    tag_id TEXT NOT NULL REFERENCES tag(id) ON DELETE CASCADE,
+    PRIMARY KEY (entry_id, tag_id)
+);
+
+CREATE INDEX entry_tag_tag ON entry_tag(tag_id);
+
+-- OR IGNORE skips an existing pair. It does not hide a missing entry or tag: foreign key
+-- violations still fail.
+insertOrIgnore:
+INSERT OR IGNORE INTO entry_tag(entry_id, tag_id) VALUES (?, ?);
+
+delete:
+DELETE FROM entry_tag WHERE entry_id = ? AND tag_id = ?;
+
+deleteByTag:
+DELETE FROM entry_tag WHERE tag_id = ?;

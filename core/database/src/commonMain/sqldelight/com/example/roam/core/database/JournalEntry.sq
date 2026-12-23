@@ -1,0 +1,63 @@
+import kotlin.Boolean;
+
+-- Timestamps in every journal table are UTC epoch milliseconds.
+--
+-- content: versioned rich-text JSON (the domain's RichTextCodec), never HTML.
+-- type: name of a domain EntryType. Not a CHECK constraint, since adding a type would then
+--   need the table to be rebuilt.
+-- search_text: lowercase title and plain text, derived from the other columns on every write.
+--   Searching content directly would match the JSON syntax, and SQLite only folds ASCII case.
+CREATE TABLE journal_entry (
+    id TEXT NOT NULL PRIMARY KEY,
+    title TEXT,
+    content TEXT,
+    type TEXT NOT NULL,
+    collection_id TEXT REFERENCES collection(id) ON DELETE SET NULL,
+    source_url TEXT,
+    location_name TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    is_pinned INTEGER AS Boolean NOT NULL DEFAULT 0,
+    deleted_at INTEGER,
+    search_text TEXT NOT NULL
+);
+
+CREATE INDEX journal_entry_timeline ON journal_entry(is_pinned DESC, created_at DESC, id DESC) WHERE deleted_at IS NULL;
+
+-- Not partial: deleting a collection must also find its deleted entries.
+CREATE INDEX journal_entry_collection ON journal_entry(collection_id, is_pinned DESC, created_at DESC, id DESC);
+
+insert:
+INSERT INTO journal_entry VALUES ?;
+
+update:
+UPDATE journal_entry
+SET title = :title, content = :content, type = :type, collection_id = :collectionId, source_url = :sourceUrl,
+    location_name = :locationName, created_at = :createdAt, updated_at = :updatedAt, is_pinned = :isPinned,
+    search_text = :searchText
+WHERE id = :id AND deleted_at IS NULL;
+
+softDelete:
+UPDATE journal_entry SET deleted_at = :deletedAt WHERE id = :id AND deleted_at IS NULL;
+
+clearCollection:
+UPDATE journal_entry SET collection_id = NULL WHERE collection_id = ?;
+
+selectById:
+SELECT * FROM journal_entry WHERE id = ? AND deleted_at IS NULL;
+
+selectAll:
+SELECT * FROM journal_entry
+WHERE deleted_at IS NULL
+ORDER BY is_pinned DESC, created_at DESC, id DESC;
+
+selectByCollection:
+SELECT * FROM journal_entry
+WHERE collection_id = :collectionId AND deleted_at IS NULL
+ORDER BY is_pinned DESC, created_at DESC, id DESC;
+
+-- instr rather than LIKE, so that % and _ in the query are ordinary characters.
+search:
+SELECT * FROM journal_entry
+WHERE deleted_at IS NULL AND instr(search_text, :lowercaseQuery) > 0
+ORDER BY is_pinned DESC, created_at DESC, id DESC;

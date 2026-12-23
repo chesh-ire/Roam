@@ -1,0 +1,33 @@
+-- References to files in app storage. local_path is relative to the storage root.
+CREATE TABLE attachment (
+    id TEXT NOT NULL PRIMARY KEY,
+    entry_id TEXT NOT NULL REFERENCES journal_entry(id) ON DELETE CASCADE,
+    local_path TEXT NOT NULL,
+    mime_type TEXT NOT NULL,
+    caption TEXT,
+    sort_order INTEGER NOT NULL,
+    created_at INTEGER NOT NULL
+);
+
+CREATE INDEX attachment_entry ON attachment(entry_id, sort_order);
+
+insert:
+INSERT INTO attachment VALUES ?;
+
+update:
+UPDATE attachment
+SET entry_id = :entryId, local_path = :localPath, mime_type = :mimeType, caption = :caption,
+    sort_order = :sortOrder, created_at = :createdAt
+WHERE id = :id;
+
+updateSortOrder:
+UPDATE attachment SET sort_order = :sortOrder WHERE id = :id AND entry_id = :entryId;
+
+delete:
+DELETE FROM attachment WHERE id = ?;
+
+selectById:
+SELECT * FROM attachment WHERE id = ?;
+
+selectByEntry:
+SELECT * FROM attachment WHERE entry_id = ? ORDER BY sort_order, created_at, id;

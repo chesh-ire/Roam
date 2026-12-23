@@ -14,10 +14,16 @@ interface JournalEntryRepository {
 
     suspend fun update(entry: JournalEntry)
 
-    /** Marks the entry as deleted, keeping its data, attachments and tags. */
+    /**
+     * Marks the entry as deleted, keeping its data, attachments and tags. Collections that use one
+     * of its attachments as their cover lose that cover.
+     */
     suspend fun softDelete(id: String, deletedAt: Long)
 
     suspend fun getById(id: String): JournalEntry?
+
+    /** Emits null while there is no such entry, including once it is deleted. */
+    fun observeById(id: String): Flow<JournalEntry?>
 
     fun observeAll(): Flow<List<JournalEntry>>
 

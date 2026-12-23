@@ -1,0 +1,38 @@
+-- Membership lives in journal_entry.collection_id. The cover is the last column because collection,
+-- journal_entry and attachment refer to each other in a circle, which the migration has to close
+-- with ALTER TABLE.
+CREATE TABLE collection (
+    id TEXT NOT NULL PRIMARY KEY,
+    name TEXT NOT NULL,
+    description TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    cover_attachment_id TEXT REFERENCES attachment(id) ON DELETE SET NULL
+);
+
+CREATE INDEX collection_cover ON collection(cover_attachment_id);
+
+insert:
+INSERT INTO collection VALUES ?;
+
+update:
+UPDATE collection
+SET name = :name, description = :description, cover_attachment_id = :coverAttachmentId,
+    created_at = :createdAt, updated_at = :updatedAt
+WHERE id = :id;
+
+clearCover:
+UPDATE collection SET cover_attachment_id = NULL WHERE cover_attachment_id = ?;
+
+clearCoversFromEntry:
+UPDATE collection SET cover_attachment_id = NULL
+WHERE cover_attachment_id IN (SELECT id FROM attachment WHERE entry_id = ?);
+
+delete:
+DELETE FROM collection WHERE id = ?;
+
+selectById:
+SELECT * FROM collection WHERE id = ?;
+
+selectAll:
+SELECT * FROM collection ORDER BY name COLLATE NOCASE, id;

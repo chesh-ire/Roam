@@ -44,6 +44,8 @@ class FakeJournal {
 
         override suspend fun getById(id: String) = entryRows.value[id]?.takeIf { it.deletedAt == null }
 
+        override fun observeById(id: String) = entryRows.map { rows -> rows[id]?.takeIf { it.deletedAt == null } }
+
         override fun observeAll() = observe { true }
 
         override fun observeByCollection(collectionId: String) = observe { it.collectionId == collectionId }

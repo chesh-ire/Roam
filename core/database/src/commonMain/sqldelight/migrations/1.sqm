@@ -1,0 +1,60 @@
+-- Version 1 -> 2: the journal tables. See the .sq files for what the columns mean.
+import kotlin.Boolean;
+
+CREATE TABLE collection (
+    id TEXT NOT NULL PRIMARY KEY,
+    name TEXT NOT NULL,
+    description TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE journal_entry (
+    id TEXT NOT NULL PRIMARY KEY,
+    title TEXT,
+    content TEXT,
+    type TEXT NOT NULL,
+    collection_id TEXT REFERENCES collection(id) ON DELETE SET NULL,
+    source_url TEXT,
+    location_name TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    is_pinned INTEGER AS Boolean NOT NULL DEFAULT 0,
+    deleted_at INTEGER,
+    search_text TEXT NOT NULL
+);
+
+CREATE INDEX journal_entry_timeline ON journal_entry(is_pinned DESC, created_at DESC, id DESC) WHERE deleted_at IS NULL;
+
+CREATE INDEX journal_entry_collection ON journal_entry(collection_id, is_pinned DESC, created_at DESC, id DESC);
+
+CREATE TABLE attachment (
+    id TEXT NOT NULL PRIMARY KEY,
+    entry_id TEXT NOT NULL REFERENCES journal_entry(id) ON DELETE CASCADE,
+    local_path TEXT NOT NULL,
+    mime_type TEXT NOT NULL,
+    caption TEXT,
+    sort_order INTEGER NOT NULL,
+    created_at INTEGER NOT NULL
+);
+
+CREATE INDEX attachment_entry ON attachment(entry_id, sort_order);
+
+-- Added last: collection, journal_entry and attachment refer to each other in a circle.
+ALTER TABLE collection ADD COLUMN cover_attachment_id TEXT REFERENCES attachment(id) ON DELETE SET NULL;
+
+CREATE INDEX collection_cover ON collection(cover_attachment_id);
+
+CREATE TABLE tag (
+    id TEXT NOT NULL PRIMARY KEY,
+    name TEXT NOT NULL,
+    normalized_name TEXT NOT NULL UNIQUE
+);
+
+CREATE TABLE entry_tag (
+    entry_id TEXT NOT NULL REFERENCES journal_entry(id) ON DELETE CASCADE,
+    tag_id TEXT NOT NULL REFERENCES tag(id) ON DELETE CASCADE,
+    PRIMARY KEY (entry_id, tag_id)
+);
+
+CREATE INDEX entry_tag_tag ON entry_tag(tag_id);
