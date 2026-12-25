@@ -2,28 +2,51 @@ package com.example.roam.feature.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.roam.core.common.LoadState
 import com.example.roam.core.common.asLoadState
+import com.example.roam.core.common.editorialDate
 import com.example.roam.core.common.formatDate
+import com.example.roam.core.common.localDateOf
 import com.example.roam.core.domain.model.JournalEntry
-import com.example.roam.core.domain.richtext.plainText
+import com.example.roam.core.domain.model.label
+import com.example.roam.core.domain.richtext.summaryText
 import com.example.roam.core.domain.usecase.ObserveEntries
+import kotlin.time.Clock
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
-class HomeViewModel(observeEntries: ObserveEntries) : ViewModel() {
+/**
+ * Home shows the pinned entries and the few most recent unpinned ones. Pinned entries are left out
+ * of Recent so the same entry is not listed twice. Entries arrive from [ObserveEntries] already
+ * ordered pinned-first then newest-first, so the screen refreshes itself on any change.
+ */
+class HomeViewModel(
+    observeEntries: ObserveEntries,
+    private val clock: Clock = Clock.System,
+) : ViewModel() {
     val uiState: StateFlow<HomeUiState> = observeEntries()
-        .map { entries -> entries.take(RECENT_COUNT).map { it.toRecent() } }
+        .map(::toFeed)
         .asLoadState()
-        .map { HomeUiState(recent = it) }
+        .map { feed -> HomeUiState(dateLine = editorialDate(localDateOf(clock.now().toEpochMilliseconds())), feed = feed) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
 
-    private fun JournalEntry.toRecent() = RecentEntry(
-        id = id,
-        title = title ?: plainText?.lineSequence()?.firstOrNull { it.isNotBlank() } ?: "Untitled",
-        date = formatDate(createdAt),
+    private fun toFeed(entries: List<JournalEntry>) = HomeFeed(
+        pinned = entries.filter { it.isPinned }.map { it.toHomeEntry() },
+        recent = entries.filterNot { it.isPinned }.take(RECENT_COUNT).map { it.toHomeEntry() },
     )
+
+    private fun JournalEntry.toHomeEntry(): HomeEntry {
+        val summary = summaryText()
+        return HomeEntry(
+            id = id,
+            title = summary.title ?: "Untitled",
+            preview = summary.preview,
+            meta = "${type.label} · ${formatDate(createdAt)}",
+            pinned = isPinned,
+        )
+    }
 
     private companion object {
         const val RECENT_COUNT = 5

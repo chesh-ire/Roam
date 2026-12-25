@@ -24,6 +24,7 @@ internal fun RoamNavHost(
     modifier: Modifier = Modifier,
 ) {
     val openEntry = { id: String -> navController.openOnTop(RoamRoute.EntryDetail(id)) }
+    val openCapture = { navController.openOnTop(RoamRoute.Capture) }
 
     NavHost(
         navController = navController,
@@ -32,8 +33,8 @@ internal fun RoamNavHost(
         enterTransition = { EnterTransition.None },
         exitTransition = { ExitTransition.None },
     ) {
-        composable<RoamRoute.Home> { HomeScreen(onOpenEntry = openEntry) }
-        composable<RoamRoute.Journal> { JournalScreen(onOpenEntry = openEntry) }
+        composable<RoamRoute.Home> { HomeScreen(onOpenEntry = openEntry, onCapture = openCapture) }
+        composable<RoamRoute.Journal> { JournalScreen(onOpenEntry = openEntry, onCapture = openCapture) }
         composable<RoamRoute.Collections> { CollectionsScreen() }
         composable<RoamRoute.Search> { SearchScreen() }
         composable<RoamRoute.Settings> { SettingsScreen() }

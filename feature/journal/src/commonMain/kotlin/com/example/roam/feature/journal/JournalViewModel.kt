@@ -4,49 +4,76 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.roam.core.common.LoadState
 import com.example.roam.core.common.asLoadState
-import com.example.roam.core.common.formatDate
-import com.example.roam.core.domain.model.EntryType
+import com.example.roam.core.common.localDateOf
+import com.example.roam.core.common.relativeDateLabel
 import com.example.roam.core.domain.model.JournalEntry
-import com.example.roam.core.domain.richtext.plainText
+import com.example.roam.core.domain.model.label
+import com.example.roam.core.domain.richtext.summaryText
 import com.example.roam.core.domain.usecase.ObserveEntries
+import kotlin.time.Clock
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
+/** A day's worth of entries under one heading, e.g. "Today" or "14 March 2026". */
+data class TimelineSection(
+    val key: String,
+    val label: String,
+    val entries: List<EntrySummary>,
+)
+
+/** One entry in the timeline. [meta] is the type; the date is the section heading. */
 data class EntrySummary(
     val id: String,
     val title: String,
     val excerpt: String?,
-    val caption: String,
+    val meta: String,
+    val pinned: Boolean,
 )
 
-class JournalViewModel(observeEntries: ObserveEntries) : ViewModel() {
-    val uiState: StateFlow<LoadState<List<EntrySummary>>> = observeEntries()
-        .map { entries -> entries.map { it.toSummary() } }
+/**
+ * The journal as a chronological archive: entries newest first, grouped by their local calendar
+ * date. [ObserveEntries] keeps it live, so creating, editing, pinning or deleting refreshes it.
+ */
+class JournalViewModel(
+    observeEntries: ObserveEntries,
+    private val clock: Clock = Clock.System,
+) : ViewModel() {
+    val uiState: StateFlow<LoadState<List<TimelineSection>>> = observeEntries()
+        .map(::toTimeline)
         .asLoadState()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LoadState.Loading)
+
+    private fun toTimeline(entries: List<JournalEntry>): List<TimelineSection> {
+        val today = localDateOf(clock.now().toEpochMilliseconds())
+        // Entries are already pinned-first then newest-first; group preserving that order. Within a
+        // day, a pinned entry therefore leads its date.
+        return entries
+            .groupBy { localDateOf(it.createdAt) }
+            .map { (date, dayEntries) ->
+                TimelineSection(
+                    key = date.toString(),
+                    label = relativeDateLabel(date, today),
+                    entries = dayEntries.map { it.toSummary() },
+                )
+            }
+            // groupBy keeps first-seen order; the newest day is seen first, so this is newest-first.
+    }
 }
 
-/** An entry without a title is listed under its first line of text. */
 internal fun JournalEntry.toSummary(): EntrySummary {
-    val lines = plainText.orEmpty().lines().filter { it.isNotBlank() }
+    val summary = summaryText()
     return EntrySummary(
         id = id,
-        title = title ?: lines.firstOrNull() ?: "Untitled",
-        excerpt = lines.drop(if (title == null) 1 else 0).joinToString(" ").ifEmpty { null },
-        caption = caption(),
+        title = summary.title ?: "Untitled",
+        excerpt = summary.preview,
+        meta = type.label,
+        pinned = isPinned,
     )
 }
 
+/** The entry's type, date and pin status on one line, for the detail header. */
 internal fun JournalEntry.caption(): String =
-    listOfNotNull(type.label, formatDate(createdAt), "Pinned".takeIf { isPinned }).joinToString(" · ")
-
-internal val EntryType.label: String
-    get() = when (this) {
-        EntryType.THOUGHT -> "Thought"
-        EntryType.NOTE -> "Note"
-        EntryType.PHOTO -> "Photo"
-        EntryType.FACT -> "Fact"
-        EntryType.REFERENCE -> "Reference"
-    }
+    listOfNotNull(type.label, com.example.roam.core.common.formatDate(createdAt), "Pinned".takeIf { isPinned })
+        .joinToString(" · ")

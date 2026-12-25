@@ -11,6 +11,21 @@ import kotlinx.serialization.json.jsonPrimitive
 val JournalEntry.plainText: String?
     get() = (content?.let(RichTextCodec::decode) as? RichTextDecodeResult.Success)?.document?.plainText
 
+/**
+ * A title to show for the entry and a one-line preview of the rest, both view-neutral (no "Untitled"
+ * default, no formatting). An untitled entry borrows its first line of text as the title.
+ */
+fun JournalEntry.summaryText(): EntrySummaryText {
+    val lines = plainText.orEmpty().lineSequence().filter { it.isNotBlank() }.toList()
+    val title = title
+    return EntrySummaryText(
+        title = title ?: lines.firstOrNull(),
+        preview = lines.drop(if (title == null) 1 else 0).joinToString(" ").ifBlank { null },
+    )
+}
+
+data class EntrySummaryText(val title: String?, val preview: String?)
+
 /** Converts between [RichTextDocument] and the JSON held in `JournalEntry.content`. */
 object RichTextCodec {
     // Strict about unknown keys: ignoring them would lose data when the document is saved again.

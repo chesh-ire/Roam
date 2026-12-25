@@ -52,7 +52,7 @@ import com.example.roam.core.designsystem.component.RoamDividerStyle
 import com.example.roam.core.designsystem.theme.RoamTheme
 import com.example.roam.core.domain.model.EntryType
 import com.example.roam.feature.journal.editor.EntryEditorUiState.Phase
-import com.example.roam.feature.journal.label
+import com.example.roam.core.domain.model.label
 import com.example.roam.feature.journal.richtext.RichTextDraft
 import com.example.roam.feature.journal.richtext.RichTextField
 import com.example.roam.feature.journal.richtext.RichTextToolbar
