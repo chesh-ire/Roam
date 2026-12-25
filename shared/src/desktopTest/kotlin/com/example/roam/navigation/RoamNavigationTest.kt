@@ -21,24 +21,36 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.roam.App
-import com.example.roam.feature.home.di.homeModule
+import com.example.roam.core.database.DatabaseDriverFactory
+import com.example.roam.core.database.DesktopDatabaseDriverFactory
+import com.example.roam.di.initKoin
+import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
-import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
+import org.koin.dsl.module
 
 @OptIn(ExperimentalTestApi::class)
 class RoamNavigationTest {
     private var windowWidth by mutableStateOf(Compact)
 
+    private val databaseDirectory = createTempDirectory("roam-nav-test").toFile()
+
     @BeforeTest
     fun setUp() {
-        startKoin { modules(homeModule) }
+        initKoin {
+            modules(module {
+                single<DatabaseDriverFactory> { DesktopDatabaseDriverFactory(databaseDirectory) }
+            })
+        }
     }
 
     @AfterTest
-    fun tearDown() = stopKoin()
+    fun tearDown() {
+        stopKoin()
+        databaseDirectory.deleteRecursively()
+    }
 
     @Test
     fun `every primary destination is reachable and becomes selected`() = runApp {
@@ -133,6 +145,6 @@ class RoamNavigationTest {
         const val COLLECTIONS = "Group entries into trips and themes."
         const val SEARCH = "Find any moment you have recorded."
         const val SETTINGS = "Preferences will live here."
-        const val CAPTURE = "Photos, notes and places start here."
+        const val CAPTURE = "Begin with a thought."
     }
 }

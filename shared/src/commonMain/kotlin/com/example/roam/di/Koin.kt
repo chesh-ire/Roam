@@ -3,6 +3,7 @@ package com.example.roam.di
 import com.example.roam.core.data.di.dataModule
 import com.example.roam.core.database.databaseModule
 import com.example.roam.feature.home.di.homeModule
+import com.example.roam.feature.journal.di.journalModule
 import org.koin.core.KoinApplication
 import org.koin.core.context.startKoin
 import org.koin.core.module.Module
@@ -12,7 +13,9 @@ import org.koin.dsl.KoinAppDeclaration
 internal val appModules: List<Module> = listOf(
     databaseModule,
     dataModule,
+    domainModule,
     homeModule,
+    journalModule,
 )
 
 /**

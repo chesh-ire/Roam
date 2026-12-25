@@ -153,6 +153,15 @@ class EntryUseCasesTest {
     }
 
     @Test
+    fun `damaged stored content does not block other edits`() = runTest {
+        val entry = createEntry(NewEntry(EntryType.NOTE, title = "Tide")).value()
+        val damaged = entry.copy(content = "{broken")
+        journal.entries.update(damaged)
+        assertEquals("{broken", updateEntry(damaged.copy(isPinned = true)).value().content)
+        assertFailure(DomainError.InvalidContent, updateEntry(damaged.copy(content = "{worse")))
+    }
+
+    @Test
     fun `deleted entry is hidden but kept`() = runTest {
         val entry = createEntry(NewEntry(EntryType.NOTE, title = "Tide")).value()
         journal.now = 3_000

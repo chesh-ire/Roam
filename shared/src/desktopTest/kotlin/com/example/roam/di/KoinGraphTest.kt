@@ -7,6 +7,7 @@ import com.example.roam.core.domain.repository.AttachmentRepository
 import com.example.roam.core.domain.repository.CollectionRepository
 import com.example.roam.core.domain.repository.JournalEntryRepository
 import com.example.roam.core.domain.repository.TagRepository
+import androidx.lifecycle.SavedStateHandle
 import com.example.roam.feature.home.HomeViewModel
 import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
@@ -15,7 +16,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertSame
 import org.koin.core.context.stopKoin
 import org.koin.dsl.module
-import org.koin.test.verify.verifyAll
+import org.koin.test.verify.verify
 
 class KoinGraphTest {
     private val databaseDirectory = createTempDirectory("roam-koin-test").toFile()
@@ -28,7 +29,9 @@ class KoinGraphTest {
 
     @Test
     fun `all definitions have resolvable dependencies`() {
-        appModules.verifyAll()
+        // One combined module so cross-module dependencies are visible; verifyAll would check each
+        // module in isolation. Injected parameters (an entry id, the SavedStateHandle) are external.
+        module { includes(appModules) }.verify(extraTypes = listOf(String::class, SavedStateHandle::class))
     }
 
     @Test

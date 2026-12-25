@@ -1,10 +1,15 @@
 package com.example.roam.core.domain.richtext
 
+import com.example.roam.core.domain.model.JournalEntry
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+
+/** The entry's text without formatting, or null if it has none or it cannot be read. */
+val JournalEntry.plainText: String?
+    get() = (content?.let(RichTextCodec::decode) as? RichTextDecodeResult.Success)?.document?.plainText
 
 /** Converts between [RichTextDocument] and the JSON held in `JournalEntry.content`. */
 object RichTextCodec {

@@ -27,7 +27,7 @@ class UpdateEntry(
             deletedAt = stored.deletedAt,
         )
         val hasAttachments = attachments.getForEntry(entry.id).isNotEmpty()
-        val updated = when (val result = edited.validated(hasAttachments)) {
+        val updated = when (val result = edited.validated(hasAttachments, storedContent = stored.content)) {
             is DomainResult.Failure -> return result
             is DomainResult.Success -> result.value
         }

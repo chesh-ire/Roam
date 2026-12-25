@@ -16,7 +16,7 @@ internal fun RoamNavigation() {
     RoamScaffold(
         selectedPrimary = PrimaryDestination.entries.firstOrNull { current.isOn(it.route) },
         isSettingsSelected = current.isOn(RoamRoute.Settings),
-        canGoBack = current.isOn(RoamRoute.Settings) || current.isOn(RoamRoute.Capture),
+        canGoBack = current != null && !current.isPrimary(),
         onSelectPrimary = navController::selectPrimary,
         onOpenSettings = { navController.openOnTop(RoamRoute.Settings) },
         onCapture = { navController.openOnTop(RoamRoute.Capture) },

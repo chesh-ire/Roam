@@ -4,7 +4,7 @@ import com.example.roam.core.database.Journal_entry
 import com.example.roam.core.domain.model.EntryType
 import com.example.roam.core.domain.model.JournalEntry
 import com.example.roam.core.domain.richtext.RichTextCodec
-import com.example.roam.core.domain.richtext.RichTextDecodeResult
+import com.example.roam.core.domain.richtext.plainText
 
 /**
  * Content is passed through as stored, even if it is not readable: whoever displays it decodes it
@@ -41,7 +41,4 @@ internal fun JournalEntry.toRow() = Journal_entry(
 )
 
 /** What the `search` query matches against. Content that cannot be decoded is not searchable. */
-private fun JournalEntry.searchText(): String {
-    val decoded = content?.let(RichTextCodec::decode) as? RichTextDecodeResult.Success
-    return listOfNotNull(title, decoded?.document?.plainText).joinToString("\n").lowercase()
-}
+private fun JournalEntry.searchText(): String = listOfNotNull(title, plainText).joinToString("\n").lowercase()
