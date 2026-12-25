@@ -15,10 +15,14 @@ import com.example.roam.core.domain.richtext.RichTextDecodeResult
 import com.example.roam.core.domain.richtext.RichTextDocument
 import com.example.roam.core.domain.usecase.CreateEntry
 import com.example.roam.core.domain.usecase.GetEntryById
+import com.example.roam.core.domain.model.Collection
 import com.example.roam.core.domain.usecase.NewEntry
+import com.example.roam.core.domain.usecase.ObserveCollections
 import com.example.roam.core.domain.usecase.UpdateEntry
 import com.example.roam.feature.journal.attachment.AttachmentEditor
 import com.example.roam.feature.journal.attachment.AttachmentsState
+import com.example.roam.feature.journal.tag.TagChip
+import com.example.roam.feature.journal.tag.TagEditor
 import com.example.roam.feature.journal.editor.EntryEditorUiState.Phase
 import com.example.roam.feature.journal.richtext.RichTextDraft
 import kotlin.time.Duration.Companion.milliseconds
@@ -27,7 +31,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -47,10 +53,23 @@ class EntryEditorViewModel(
     private val updateEntry: UpdateEntry,
     private val saves: EntrySaves,
     private val attachmentEditor: AttachmentEditor,
+    private val tagEditor: TagEditor,
+    observeCollections: ObserveCollections,
 ) : ViewModel() {
     /** The images attached to this entry, imported and reordered as the user works. */
     val attachments: StateFlow<AttachmentsState> = attachmentEditor.state
     val isCameraAvailable: Boolean get() = attachmentEditor.isCameraAvailable
+
+    /** The tags on this entry. */
+    val tags: StateFlow<List<TagChip>> = tagEditor.state
+
+    /** Collections the user can file this entry under. */
+    val collections: StateFlow<List<Collection>> =
+        observeCollections().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** The collection this entry belongs to, or null. */
+    var collectionId by mutableStateOf<String?>(null)
+        private set
     // Compose state rather than part of the flow: a text field must see its own change at once, and
     // a flow delivers it later, which drops characters during fast typing.
     var title by mutableStateOf("")
@@ -114,6 +133,22 @@ class EntryEditorViewModel(
 
     fun onRemovePhoto(id: String) = withAttachments { attachmentEditor.remove(id) }
 
+    fun onCollectionChange(id: String?) {
+        if (id == collectionId) return
+        collectionId = id
+        onEdited()
+    }
+
+    fun onAddTag(name: String) {
+        tagEditor.add(name)
+        onEdited()
+    }
+
+    fun onRemoveTag(normalized: String) {
+        tagEditor.remove(normalized)
+        onEdited()
+    }
+
     private fun withAttachments(block: suspend () -> Unit) {
         viewModelScope.launch {
             block()
@@ -169,7 +204,9 @@ class EntryEditorViewModel(
                 isBodyEditable = decoded == null || decoded is RichTextDecodeResult.Success,
             )
         }
+        collectionId = entry.collectionId
         viewModelScope.launch { attachmentEditor.load(entry.id) }
+        viewModelScope.launch { tagEditor.load(entry.id) }
     }
 
     private fun onEdited() {
@@ -204,6 +241,7 @@ class EntryEditorViewModel(
                         type = type,
                         title = title,
                         content = RichTextCodec.encode(document),
+                        collectionId = collectionId,
                         attachments = attachmentEditor.asNewAttachments(),
                     ),
                 )
@@ -211,7 +249,7 @@ class EntryEditorViewModel(
                 // Text that was not edited keeps its stored form, including text this version cannot read.
                 val keepsContent = !_uiState.value.isBodyEditable || document == storedDocument
                 val content = if (keepsContent) current.content else RichTextCodec.encode(document)
-                updateEntry(current.copy(title = title, content = content, type = type))
+                updateEntry(current.copy(title = title, content = content, type = type, collectionId = collectionId))
             }
         } catch (e: CancellationException) {
             throw e
@@ -229,6 +267,7 @@ class EntryEditorViewModel(
         // and removals.
         try {
             if (current == null) attachmentEditor.adoptCreated(result.value.id) else attachmentEditor.persist(result.value.id)
+            tagEditor.persist(result.value.id)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {

@@ -142,7 +142,7 @@ class RoamNavigationTest {
         // Placeholder messages, each unique to its screen.
         const val HOME = "A field journal for the curious."
         const val JOURNAL = "Your journal is open"
-        const val COLLECTIONS = "Group entries into trips and themes."
+        const val COLLECTIONS = "Chapters of your journal"
         const val SEARCH = "Find any moment you have recorded."
         const val SETTINGS = "Preferences will live here."
         const val CAPTURE = "Begin with a thought."

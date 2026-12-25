@@ -5,6 +5,7 @@ import com.example.roam.core.database.databaseModule
 import com.example.roam.platform.filesystem.fileStorageModule
 import com.example.roam.platform.media.mediaModule
 import com.example.roam.platform.permissions.permissionsModule
+import com.example.roam.feature.collections.di.collectionsModule
 import com.example.roam.feature.home.di.homeModule
 import com.example.roam.feature.journal.di.journalModule
 import org.koin.core.KoinApplication
@@ -22,6 +23,7 @@ internal val appModules: List<Module> = listOf(
     domainModule,
     homeModule,
     journalModule,
+    collectionsModule,
 )
 
 /**

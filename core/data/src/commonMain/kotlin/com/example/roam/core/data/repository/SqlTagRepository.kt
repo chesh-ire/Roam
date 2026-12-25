@@ -23,6 +23,14 @@ internal class SqlTagRepository(
         }
     }
 
+    override suspend fun findByNormalizedName(normalizedName: String): Tag? = withContext(context) {
+        queries.selectByNormalizedName(normalizedName).executeAsOneOrNull()?.toDomain()
+    }
+
+    override suspend fun rename(id: String, name: String, normalizedName: String) {
+        withContext(context) { queries.updateName(name = name, normalizedName = normalizedName, id = id) }
+    }
+
     override suspend fun delete(id: String) = withContext(context) {
         database.transaction {
             // Explicit so that per-entry tag queries are notified, which foreign key actions do not do.

@@ -39,6 +39,7 @@ class FakeEntries {
         }
         override fun observeByCollection(collectionId: String) = observeAll()
         override fun search(query: String) = observeAll()
+        override fun observeByTag(tagId: String) = observeAll()
     }
 
     val observeEntries = ObserveEntries(repository)

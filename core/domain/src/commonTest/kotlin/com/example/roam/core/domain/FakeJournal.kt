@@ -55,6 +55,10 @@ class FakeJournal {
             listOfNotNull(entry.title, decoded?.document?.plainText).any { it.contains(query, ignoreCase = true) }
         }
 
+        override fun observeByTag(tagId: String) = observe { entry ->
+            entryTagRows.value.any { it.entryId == entry.id && it.tagId == tagId }
+        }
+
         private fun observe(matches: (JournalEntry) -> Boolean): Flow<List<JournalEntry>> = entryRows.map { rows ->
             rows.values.filter { it.deletedAt == null && matches(it) }
                 .sortedWith(compareByDescending<JournalEntry> { it.isPinned }.thenByDescending { it.createdAt })
@@ -105,12 +109,29 @@ class FakeJournal {
         override suspend fun getById(id: String) = collectionRows.value[id]
 
         override fun observeAll() = collectionRows.map { rows -> rows.values.sortedBy { it.name } }
+
+        override fun observeEntryCounts() = entryRows.map { rows ->
+            rows.values.filter { it.deletedAt == null && it.collectionId != null }
+                .groupingBy { it.collectionId!! }.eachCount()
+        }
+
+        override fun observeCovers() = collectionRows.map { rows ->
+            rows.values.mapNotNull { collection ->
+                collection.coverAttachmentId?.let { attachmentRows.value[it] }?.let { collection.id to it.localPath }
+            }.toMap()
+        }
     }
 
     val tags = object : TagRepository {
         override suspend fun getOrCreate(tag: Tag): Tag =
             tagRows.value.values.find { it.normalizedName == tag.normalizedName }
                 ?: tag.also { tagRows.update { rows -> rows + (tag.id to tag) } }
+
+        override suspend fun findByNormalizedName(normalizedName: String) =
+            tagRows.value.values.find { it.normalizedName == normalizedName }
+
+        override suspend fun rename(id: String, name: String, normalizedName: String) =
+            tagRows.update { it + (id to it.getValue(id).copy(name = name, normalizedName = normalizedName)) }
 
         override suspend fun delete(id: String) {
             tagRows.update { it - id }

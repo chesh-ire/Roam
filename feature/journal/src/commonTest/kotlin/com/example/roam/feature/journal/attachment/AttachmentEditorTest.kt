@@ -91,7 +91,7 @@ class AttachmentEditorTest {
     }
 
     @Test
-    fun `persist writes new rows, captions and order for an existing entry`() = runTest {
+    fun `persist writes new rows and captions and order for an existing entry`() = runTest {
         source("a"); source("b")
         picker.willReturn(image("a"), image("b"))
         editor.addFromLibrary()

@@ -15,4 +15,10 @@ interface CollectionRepository {
 
     /** All collections, ordered by name. */
     fun observeAll(): Flow<List<Collection>>
+
+    /** The number of live entries in each collection that has any, keyed by collection id. */
+    fun observeEntryCounts(): Flow<Map<String, Int>>
+
+    /** The cover image path of each collection that has one, keyed by collection id. */
+    fun observeCovers(): Flow<Map<String, String>>
 }

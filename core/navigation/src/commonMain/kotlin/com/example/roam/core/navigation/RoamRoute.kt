@@ -35,4 +35,14 @@ sealed interface RoamRoute {
 
     @Serializable
     data class EditEntry(val entryId: String) : RoamRoute
+
+    @Serializable
+    data class CollectionDetail(val collectionId: String) : RoamRoute
+
+    /** Browse all tags. */
+    @Serializable
+    data object Tags : RoamRoute
+
+    @Serializable
+    data class TagEntries(val tagId: String) : RoamRoute
 }

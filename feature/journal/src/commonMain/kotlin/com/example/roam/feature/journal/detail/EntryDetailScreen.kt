@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -39,9 +40,11 @@ import com.example.roam.core.designsystem.theme.RoamTheme
 import com.example.roam.core.domain.richtext.RichTextDecodeResult
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import com.example.roam.core.designsystem.component.RoamImage
+import com.example.roam.core.designsystem.component.RoamTag
 import com.example.roam.feature.journal.attachment.ImageViewer
 import com.example.roam.feature.journal.editor.PageWidth
 import com.example.roam.feature.journal.editor.UnreadableText
@@ -54,6 +57,7 @@ fun EntryDetailScreen(
     entryId: String,
     onEdit: () -> Unit,
     onDeleted: () -> Unit,
+    onOpenTag: (String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: EntryDetailViewModel = koinViewModel { parametersOf(entryId) },
 ) {
@@ -71,11 +75,14 @@ fun EntryDetailScreen(
             when {
                 detail != null -> EntryPage(
                     entry = detail,
+                    collections = uiState.collections,
                     isBusy = uiState.isBusy,
                     error = uiState.error,
                     onEdit = onEdit,
                     onTogglePin = viewModel::togglePin,
                     onDelete = { isConfirmingDelete = true },
+                    onOpenTag = onOpenTag,
+                    onMoveToCollection = viewModel::moveToCollection,
                     modifier = modifier,
                 )
                 // While deleting, the entry disappears just before the screen closes.
@@ -96,16 +103,21 @@ fun EntryDetailScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun EntryPage(
     entry: EntryDetail,
+    collections: List<com.example.roam.core.domain.model.Collection>,
     isBusy: Boolean,
     error: ActionError?,
     onEdit: () -> Unit,
     onTogglePin: () -> Unit,
     onDelete: () -> Unit,
+    onOpenTag: (String) -> Unit,
+    onMoveToCollection: (String?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var movingCollection by remember { mutableStateOf(false) }
     val spacing = RoamTheme.spacing
     val colors = RoamTheme.colors
     val type = RoamTheme.typography
@@ -129,8 +141,18 @@ internal fun EntryPage(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
                     Text(entry.caption, style = type.caption, color = colors.textSecondary)
-                    if (entry.collectionName != null) {
-                        Text("In ${entry.collectionName}", style = type.caption, color = colors.textSecondary)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                        Text(
+                            text = entry.collectionName?.let { "In $it" } ?: "No collection",
+                            style = type.caption,
+                            color = colors.textSecondary,
+                        )
+                        RoamButton("Change", { movingCollection = true }, style = RoamButtonStyle.Quiet)
+                    }
+                }
+                if (entry.tags.isNotEmpty()) {
+                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm), verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                        entry.tags.forEach { tag -> RoamTag(label = tag.name, onClick = { onOpenTag(tag.id) }) }
                     }
                 }
                 if (entry.title != null) {
@@ -162,6 +184,7 @@ internal fun EntryPage(
                 text = when (error) {
                     ActionError.Pin -> "The pin couldn't be changed. Try again."
                     ActionError.Delete -> "The entry couldn't be deleted. Try again."
+                    ActionError.Collection -> "The collection couldn't be changed. Try again."
                 },
                 modifier = Modifier.padding(spacing.sm).semantics { liveRegion = LiveRegionMode.Polite },
                 style = type.caption,
@@ -180,6 +203,39 @@ internal fun EntryPage(
             RoamButton("Delete", onDelete, style = RoamButtonStyle.Quiet, enabled = !isBusy)
         }
     }
+
+    if (movingCollection) {
+        CollectionPicker(
+            collections = collections,
+            currentId = entry.collectionId,
+            onPick = { movingCollection = false; onMoveToCollection(it) },
+            onDismiss = { movingCollection = false },
+        )
+    }
+}
+
+@Composable
+private fun CollectionPicker(
+    collections: List<com.example.roam.core.domain.model.Collection>,
+    currentId: String?,
+    onPick: (String?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Move to collection", style = RoamTheme.typography.title) },
+        text = {
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(RoamTheme.spacing.sm), verticalArrangement = Arrangement.spacedBy(RoamTheme.spacing.sm)) {
+                RoamTag(label = "None", selected = currentId == null, onClick = { onPick(null) })
+                collections.forEach { collection ->
+                    RoamTag(label = collection.name, selected = collection.id == currentId, onClick = { onPick(collection.id) })
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { RoamButton("Close", onDismiss, style = RoamButtonStyle.Quiet) },
+        shape = RoamTheme.shapes.lg,
+    )
 }
 
 @Composable

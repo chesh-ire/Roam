@@ -12,6 +12,12 @@ interface TagRepository {
      */
     suspend fun getOrCreate(tag: Tag): Tag
 
+    /** The stored tag with this `normalizedName`, or null. */
+    suspend fun findByNormalizedName(normalizedName: String): Tag?
+
+    /** Renames a tag in place, keeping its id and its links to entries. */
+    suspend fun rename(id: String, name: String, normalizedName: String)
+
     /** Deletes the tag and removes it from every entry. */
     suspend fun delete(id: String)
 

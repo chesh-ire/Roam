@@ -43,9 +43,12 @@ class EntryEditorViewModelTest {
             journal.ids,
             journal.clock,
         )
+        val tagEditor = com.example.roam.feature.journal.tag.TagEditor(
+            journal.addTagToEntry, journal.removeTagFromEntry, journal.tagRepository,
+        )
         return EntryEditorViewModel(
             entryId, SavedStateHandle(), journal.getEntryById, journal.createEntry, journal.updateEntry, saves,
-            attachmentEditor,
+            attachmentEditor, tagEditor, journal.observeCollectionsUseCase,
         )
     }
 

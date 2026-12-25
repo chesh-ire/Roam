@@ -76,6 +76,8 @@ fun EntryEditorScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val attachments by viewModel.attachments.collectAsStateWithLifecycle()
+    val tags by viewModel.tags.collectAsStateWithLifecycle()
+    val collections by viewModel.collections.collectAsStateWithLifecycle()
 
     LaunchedEffect(uiState.result) { uiState.result?.let { onDone(it.entryId) } }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.flush() }
@@ -98,6 +100,12 @@ fun EntryEditorScreen(
             onCaptionChange = viewModel::onCaptionChange,
             onMovePhoto = viewModel::onMovePhoto,
             onRemovePhoto = viewModel::onRemovePhoto,
+            collections = collections,
+            collectionId = viewModel.collectionId,
+            tags = tags,
+            onCollectionChange = viewModel::onCollectionChange,
+            onAddTag = viewModel::onAddTag,
+            onRemoveTag = viewModel::onRemoveTag,
             onDone = viewModel::done,
             modifier = modifier,
         )
@@ -119,6 +127,12 @@ internal fun EntryEditor(
     onCaptionChange: (String, String) -> Unit,
     onMovePhoto: (Int, Int) -> Unit,
     onRemovePhoto: (String) -> Unit,
+    collections: List<com.example.roam.core.domain.model.Collection>,
+    collectionId: String?,
+    tags: List<com.example.roam.feature.journal.tag.TagChip>,
+    onCollectionChange: (String?) -> Unit,
+    onAddTag: (String) -> Unit,
+    onRemoveTag: (String) -> Unit,
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -169,6 +183,14 @@ internal fun EntryEditor(
                 onCaptionChange = onCaptionChange,
                 onMove = onMovePhoto,
                 onRemove = onRemovePhoto,
+            )
+            OrganizeEditorUi(
+                collections = collections,
+                collectionId = collectionId,
+                tags = tags,
+                onCollectionChange = onCollectionChange,
+                onAddTag = onAddTag,
+                onRemoveTag = onRemoveTag,
             )
         }
         if (uiState.isBodyEditable) {

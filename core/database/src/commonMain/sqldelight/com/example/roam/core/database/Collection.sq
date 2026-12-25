@@ -36,3 +36,8 @@ SELECT * FROM collection WHERE id = ?;
 
 selectAll:
 SELECT * FROM collection ORDER BY name COLLATE NOCASE, id;
+
+-- The cover image path of each collection that has one, for the collections list.
+selectCovers:
+SELECT collection.id, attachment.local_path
+FROM collection JOIN attachment ON collection.cover_attachment_id = attachment.id;

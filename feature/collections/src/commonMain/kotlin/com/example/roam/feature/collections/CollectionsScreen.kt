@@ -1,14 +1,149 @@
 package com.example.roam.feature.collections
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import com.example.roam.core.designsystem.component.MessageScreen
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.roam.core.common.LoadState
+import com.example.roam.core.designsystem.component.RoamButton
+import com.example.roam.core.designsystem.component.RoamButtonStyle
+import com.example.roam.core.designsystem.component.RoamDivider
+import com.example.roam.core.designsystem.component.RoamEmptyState
+import com.example.roam.core.designsystem.component.RoamImage
+import com.example.roam.core.designsystem.theme.RoamTheme
+import org.koin.compose.viewmodel.koinViewModel
+
+private val ReadableWidth = 720.dp
 
 @Composable
-fun CollectionsScreen(modifier: Modifier = Modifier) {
-    MessageScreen(
-        title = "Collections",
-        message = "Group entries into trips and themes.",
-        modifier = modifier,
-    )
+fun CollectionsScreen(
+    onOpenCollection: (String) -> Unit,
+    onBrowseTags: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: CollectionsViewModel = koinViewModel(),
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    var isCreating by remember { mutableStateOf(false) }
+
+    Box(modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), contentAlignment = Alignment.TopCenter) {
+        when (val state = uiState.collections) {
+            LoadState.Loading -> Unit
+            LoadState.Failed -> Text("Your collections couldn't be opened.", style = RoamTheme.typography.body)
+            is LoadState.Ready -> CollectionList(
+                collections = state.value,
+                onOpenCollection = onOpenCollection,
+                onBrowseTags = onBrowseTags,
+                onCreate = { isCreating = true },
+            )
+        }
+    }
+
+    if (isCreating) {
+        CollectionEditDialog(
+            title = "New collection",
+            initialName = "",
+            initialDescription = "",
+            errorText = uiState.nameError,
+            onConfirm = { name, description -> viewModel.create(name, description) { isCreating = false } },
+            onDismiss = { isCreating = false },
+        )
+    }
+}
+
+@Composable
+private fun CollectionList(
+    collections: List<CollectionCard>,
+    onOpenCollection: (String) -> Unit,
+    onBrowseTags: () -> Unit,
+    onCreate: () -> Unit,
+) {
+    val spacing = RoamTheme.spacing
+    LazyColumn(
+        modifier = Modifier.widthIn(max = ReadableWidth).fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = spacing.lg, vertical = spacing.md),
+        verticalArrangement = Arrangement.spacedBy(spacing.lg),
+    ) {
+        item("header") {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "Collections",
+                    modifier = Modifier.weight(1f),
+                    style = RoamTheme.typography.display,
+                    color = RoamTheme.colors.textPrimary,
+                )
+                RoamButton("Tags", onClick = onBrowseTags, style = RoamButtonStyle.Quiet)
+                RoamButton("New", onClick = onCreate, style = RoamButtonStyle.Quiet)
+            }
+        }
+        if (collections.isEmpty()) {
+            item("empty") {
+                RoamEmptyState(
+                    title = "Chapters of your journal",
+                    message = "Gather entries into trips, themes or seasons. Make your first collection whenever you like.",
+                    action = { RoamButton("New collection", onClick = onCreate) },
+                )
+            }
+        } else {
+            items(collections, key = { it.id }) { collection ->
+                CollectionCardItem(collection, onClick = { onOpenCollection(collection.id) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun CollectionCardItem(collection: CollectionCard, onClick: () -> Unit) {
+    val spacing = RoamTheme.spacing
+    Column(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        verticalArrangement = Arrangement.spacedBy(spacing.sm),
+    ) {
+        // Image-led: a wide cover sits above the title when the collection has one.
+        if (collection.coverPath != null) {
+            RoamImage(
+                path = collection.coverPath,
+                contentDescription = null,
+                modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoamTheme.shapes.md),
+            )
+        }
+        Text(
+            text = "${collection.entryCount} ${if (collection.entryCount == 1) "entry" else "entries"}",
+            style = RoamTheme.typography.caption,
+            color = RoamTheme.colors.textSecondary,
+        )
+        Text(collection.name, style = RoamTheme.typography.headline, color = RoamTheme.colors.textPrimary)
+        if (collection.description != null) {
+            Text(
+                text = collection.description,
+                style = RoamTheme.typography.body,
+                color = RoamTheme.colors.textSecondary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        RoamDivider()
+    }
 }

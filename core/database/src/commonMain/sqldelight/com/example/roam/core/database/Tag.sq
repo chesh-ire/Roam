@@ -22,3 +22,6 @@ SELECT tag.* FROM tag
 JOIN entry_tag ON entry_tag.tag_id = tag.id
 WHERE entry_tag.entry_id = ?
 ORDER BY tag.normalized_name;
+
+updateName:
+UPDATE tag SET name = :name, normalized_name = :normalizedName WHERE id = :id;

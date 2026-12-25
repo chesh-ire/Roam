@@ -31,8 +31,10 @@ class EntryDetailViewModelTest {
         return EntryDetailViewModel(
             entryId, journal.entryRepository, journal.collectionRepository,
             com.example.roam.feature.journal.attachment.FakeAttachmentRepository(),
+            journal.tagRepository,
             com.example.roam.feature.journal.attachment.FakeFileStorage(),
-            journal.updateEntry, journal.deleteEntry,
+            journal.observeCollectionsUseCase,
+            journal.updateEntry, journal.deleteEntry, journal.assignEntryToCollection,
         )
     }
 

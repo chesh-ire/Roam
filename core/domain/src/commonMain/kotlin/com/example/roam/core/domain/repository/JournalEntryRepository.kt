@@ -34,4 +34,7 @@ interface JournalEntryRepository {
      * (`RichTextDocument.plainText`), not the JSON around it.
      */
     fun search(query: String): Flow<List<JournalEntry>>
+
+    /** Entries carrying the given tag, in the same order as the timeline. */
+    fun observeByTag(tagId: String): Flow<List<JournalEntry>>
 }

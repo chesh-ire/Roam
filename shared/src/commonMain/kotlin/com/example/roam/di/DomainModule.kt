@@ -1,6 +1,18 @@
 package com.example.roam.di
 
 import com.example.roam.core.domain.model.IdGenerator
+import com.example.roam.core.domain.usecase.AddTagToEntry
+import com.example.roam.core.domain.usecase.AssignEntryToCollection
+import com.example.roam.core.domain.usecase.CreateCollection
+import com.example.roam.core.domain.usecase.CreateTag
+import com.example.roam.core.domain.usecase.DeleteCollection
+import com.example.roam.core.domain.usecase.DeleteTag
+import com.example.roam.core.domain.usecase.ObserveCollections
+import com.example.roam.core.domain.usecase.ObserveEntriesByTag
+import com.example.roam.core.domain.usecase.RemoveTagFromEntry
+import com.example.roam.core.domain.usecase.ObserveTags
+import com.example.roam.core.domain.usecase.RenameTag
+import com.example.roam.core.domain.usecase.UpdateCollection
 import com.example.roam.core.domain.usecase.CreateEntry
 import com.example.roam.core.domain.usecase.DeleteEntry
 import com.example.roam.core.domain.usecase.GetEntryById
@@ -20,4 +32,18 @@ internal val domainModule: Module = module {
     factory { DeleteEntry(get(), get()) }
     factory { GetEntryById(get()) }
     factory { ObserveEntries(get()) }
+
+    factory { ObserveCollections(get()) }
+    factory { CreateCollection(get(), get(), get()) }
+    factory { UpdateCollection(get(), get(), get()) }
+    factory { DeleteCollection(get()) }
+    factory { AssignEntryToCollection(get(), get(), get()) }
+
+    factory { ObserveTags(get()) }
+    factory { ObserveEntriesByTag(get()) }
+    factory { AddTagToEntry(get(), get(), get()) }
+    factory { RemoveTagFromEntry(get(), get()) }
+    factory { CreateTag(get(), get()) }
+    factory { RenameTag(get()) }
+    factory { DeleteTag(get()) }
 }

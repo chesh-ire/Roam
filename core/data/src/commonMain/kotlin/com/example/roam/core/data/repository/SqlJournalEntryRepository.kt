@@ -66,4 +66,7 @@ internal class SqlJournalEntryRepository(
 
     override fun search(query: String): Flow<List<JournalEntry>> =
         queries.search(query.lowercase()).observeList(context) { it.toDomain() }
+
+    override fun observeByTag(tagId: String): Flow<List<JournalEntry>> =
+        queries.selectByTag(tagId).observeList(context) { it.toDomain() }
 }

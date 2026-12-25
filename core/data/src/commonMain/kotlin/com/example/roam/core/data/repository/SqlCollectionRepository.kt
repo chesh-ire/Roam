@@ -7,6 +7,7 @@ import com.example.roam.core.domain.model.Collection
 import com.example.roam.core.domain.repository.CollectionRepository
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
 internal class SqlCollectionRepository(
@@ -47,4 +48,12 @@ internal class SqlCollectionRepository(
 
     override fun observeAll(): Flow<List<Collection>> =
         queries.selectAll().observeList(context) { it.toDomain() }
+
+    override fun observeEntryCounts(): Flow<Map<String, Int>> =
+        database.journalEntryQueries.selectCollectionEntryCounts()
+            .observeList(context) { it.collection_id!! to it.count.toInt() }
+            .map { it.toMap() }
+
+    override fun observeCovers(): Flow<Map<String, String>> =
+        queries.selectCovers().observeList(context) { it.id to it.local_path }.map { it.toMap() }
 }

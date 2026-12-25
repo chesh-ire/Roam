@@ -7,6 +7,9 @@ import com.example.roam.core.domain.model.JournalEntry
 import com.example.roam.core.domain.repository.AttachmentRepository
 import com.example.roam.core.domain.repository.CollectionRepository
 import com.example.roam.core.domain.repository.JournalEntryRepository
+import com.example.roam.core.domain.repository.TagRepository
+import com.example.roam.core.domain.model.EntryTag
+import com.example.roam.core.domain.model.Tag
 import com.example.roam.core.domain.richtext.RichTextBlock.Paragraph
 import com.example.roam.core.domain.richtext.RichTextCodec
 import com.example.roam.core.domain.richtext.RichTextDocument
@@ -14,7 +17,11 @@ import com.example.roam.core.domain.richtext.RichTextSpan
 import com.example.roam.core.domain.usecase.CreateEntry
 import com.example.roam.core.domain.usecase.DeleteEntry
 import com.example.roam.core.domain.usecase.GetEntryById
+import com.example.roam.core.domain.usecase.AddTagToEntry
+import com.example.roam.core.domain.usecase.AssignEntryToCollection
+import com.example.roam.core.domain.usecase.ObserveCollections
 import com.example.roam.core.domain.usecase.ObserveEntries
+import com.example.roam.core.domain.usecase.RemoveTagFromEntry
 import com.example.roam.core.domain.usecase.UpdateEntry
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -62,6 +69,8 @@ class FakeJournal {
         override fun search(query: String) =
             entries.map { timeline(it.values.filter { e -> e.title?.contains(query, true) == true }) }
 
+        override fun observeByTag(tagId: String) = entries.map { timeline(emptyList()) }
+
         private fun timeline(values: Iterable<JournalEntry>) = values.filter { it.deletedAt == null }
             .sortedWith(compareByDescending<JournalEntry> { it.isPinned }.thenByDescending { it.createdAt })
     }
@@ -72,6 +81,10 @@ class FakeJournal {
         override suspend fun delete(id: String) = collections.update { it - id }
         override suspend fun getById(id: String) = collections.value[id]
         override fun observeAll() = collections.map { it.values.toList() }
+        override fun observeEntryCounts() = entries.map { rows ->
+            rows.values.filter { it.deletedAt == null && it.collectionId != null }.groupingBy { it.collectionId!! }.eachCount()
+        }
+        override fun observeCovers() = MutableStateFlow(emptyMap<String, String>())
     }
 
     val attachmentRepository = object : AttachmentRepository {
@@ -85,6 +98,34 @@ class FakeJournal {
 
         override fun observeCovers() = MutableStateFlow(emptyMap<String, String>())
     }
+
+    private val tagRows = MutableStateFlow(emptyMap<String, Tag>())
+    private val entryTagRows = MutableStateFlow(emptySet<EntryTag>())
+
+    val tagRepository = object : TagRepository {
+        override suspend fun getOrCreate(tag: Tag): Tag =
+            tagRows.value.values.find { it.normalizedName == tag.normalizedName }
+                ?: tag.also { tagRows.update { rows -> rows + (tag.id to tag) } }
+        override suspend fun findByNormalizedName(normalizedName: String) =
+            tagRows.value.values.find { it.normalizedName == normalizedName }
+        override suspend fun rename(id: String, name: String, normalizedName: String) =
+            tagRows.update { it + (id to it.getValue(id).copy(name = name, normalizedName = normalizedName)) }
+        override suspend fun delete(id: String) {
+            tagRows.update { it - id }
+            entryTagRows.update { rows -> rows.filterNot { it.tagId == id }.toSet() }
+        }
+        override suspend fun addToEntry(entryTag: EntryTag) = entryTagRows.update { it + entryTag }
+        override suspend fun removeFromEntry(entryTag: EntryTag) = entryTagRows.update { it - entryTag }
+        override fun observeAll() = tagRows.map { rows -> rows.values.sortedBy { it.normalizedName } }
+        override fun observeForEntry(entryId: String) = entryTagRows.map { rows ->
+            rows.filter { it.entryId == entryId }.map { tagRows.value.getValue(it.tagId) }.sortedBy { it.normalizedName }
+        }
+    }
+
+    val addTagToEntry = AddTagToEntry(entryRepository, tagRepository, ids)
+    val removeTagFromEntry = RemoveTagFromEntry(entryRepository, tagRepository)
+    val assignEntryToCollection = AssignEntryToCollection(entryRepository, collectionRepository, clock)
+    val observeCollectionsUseCase = ObserveCollections(collectionRepository)
 
     val createEntry = CreateEntry(entryRepository, collectionRepository, clock, ids)
     val updateEntry = UpdateEntry(entryRepository, attachmentRepository, collectionRepository, clock)

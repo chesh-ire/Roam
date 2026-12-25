@@ -25,6 +25,9 @@ enum class DomainError {
     /** A collection or tag name is blank. */
     BlankName,
 
+    /** A tag already exists with this name (ignoring case and whitespace). */
+    DuplicateName,
+
     /** The entry does not exist or has been deleted. */
     EntryNotFound,
     CollectionNotFound,

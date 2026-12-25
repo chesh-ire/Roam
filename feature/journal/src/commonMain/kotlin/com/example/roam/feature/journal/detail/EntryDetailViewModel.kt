@@ -10,6 +10,9 @@ import com.example.roam.core.domain.model.Attachment
 import com.example.roam.core.domain.model.JournalEntry
 import com.example.roam.core.domain.repository.AttachmentRepository
 import com.example.roam.core.domain.repository.CollectionRepository
+import com.example.roam.core.domain.repository.TagRepository
+import com.example.roam.core.domain.usecase.AssignEntryToCollection
+import com.example.roam.core.domain.usecase.ObserveCollections
 import com.example.roam.core.domain.repository.JournalEntryRepository
 import com.example.roam.core.domain.richtext.RichTextCodec
 import com.example.roam.core.domain.richtext.RichTextDecodeResult
@@ -31,12 +34,13 @@ import kotlinx.coroutines.launch
 data class EntryDetailUiState(
     /** Ready with null if there is no such entry. */
     val entry: LoadState<EntryDetail?> = LoadState.Loading,
+    val collections: List<com.example.roam.core.domain.model.Collection> = emptyList(),
     val isBusy: Boolean = false,
     val isDeleted: Boolean = false,
     val error: ActionError? = null,
 )
 
-enum class ActionError { Pin, Delete }
+enum class ActionError { Pin, Delete, Collection }
 
 /**
  * @property content null if the entry has no text.
@@ -48,32 +52,44 @@ data class EntryDetail(
     val caption: String,
     val collectionName: String?,
     val isPinned: Boolean,
+    val collectionId: String?,
     val photos: List<DetailPhoto>,
+    val tags: List<TagLabel>,
 )
 
 data class DetailPhoto(val path: String, val caption: String?)
+data class TagLabel(val id: String, val name: String)
 
 class EntryDetailViewModel(
     private val entryId: String,
     private val entries: JournalEntryRepository,
     private val collections: CollectionRepository,
     private val attachments: AttachmentRepository,
+    private val tags: TagRepository,
     private val fileStorage: FileStorage,
+    private val observeCollections: ObserveCollections,
     private val updateEntry: UpdateEntry,
     private val deleteEntry: DeleteEntry,
+    private val assignEntry: AssignEntryToCollection,
 ) : ViewModel() {
     private val actions = MutableStateFlow(EntryDetailUiState())
 
     private val detail: Flow<EntryDetail?> = combine(
         entries.observeById(entryId),
         attachments.observeForEntry(entryId),
-    ) { entry, images -> entry?.toDetail(images) }
+        tags.observeForEntry(entryId),
+    ) { entry, images, entryTags -> entry?.toDetail(images, entryTags) }
 
     val uiState: StateFlow<EntryDetailUiState> = combine(
         detail.asLoadState(),
         actions,
-    ) { entry, actions -> actions.copy(entry = entry) }
+        observeCollections(),
+    ) { entry, actions, collections -> actions.copy(entry = entry, collections = collections) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), EntryDetailUiState())
+
+    fun moveToCollection(collectionId: String?) = perform(ActionError.Collection) {
+        assignEntry(entryId, collectionId) is DomainResult.Success
+    }
 
     fun togglePin() = perform(ActionError.Pin) {
         val entry = entries.getById(entryId) ?: return@perform false
@@ -104,12 +120,14 @@ class EntryDetailViewModel(
         }
     }
 
-    private suspend fun JournalEntry.toDetail(images: List<Attachment>) = EntryDetail(
+    private suspend fun JournalEntry.toDetail(images: List<Attachment>, entryTags: List<com.example.roam.core.domain.model.Tag>) = EntryDetail(
         title = title,
         content = content?.let(RichTextCodec::decode),
         caption = caption(),
         collectionName = collectionId?.let { collections.getById(it) }?.name,
         isPinned = isPinned,
+        collectionId = collectionId,
         photos = images.map { DetailPhoto(fileStorage.absolutePath(it.localPath), it.caption) },
+        tags = entryTags.map { TagLabel(it.id, it.name) },
     )
 }
