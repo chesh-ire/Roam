@@ -35,8 +35,17 @@ class EntryEditorViewModelTest {
     private fun TestScopeHelper(entryId: String? = null): EntryEditorViewModel {
         Dispatchers.setMain(dispatcher)
         saves = EntrySaves(kotlinx.coroutines.CoroutineScope(dispatcher))
+        val attachmentEditor = com.example.roam.feature.journal.attachment.AttachmentEditor(
+            com.example.roam.feature.journal.attachment.FakeImagePicker(),
+            com.example.roam.feature.journal.attachment.FakeCamera(isAvailable = false),
+            com.example.roam.feature.journal.attachment.FakeFileStorage(),
+            com.example.roam.feature.journal.attachment.FakeAttachmentRepository(),
+            journal.ids,
+            journal.clock,
+        )
         return EntryEditorViewModel(
             entryId, SavedStateHandle(), journal.getEntryById, journal.createEntry, journal.updateEntry, saves,
+            attachmentEditor,
         )
     }
 

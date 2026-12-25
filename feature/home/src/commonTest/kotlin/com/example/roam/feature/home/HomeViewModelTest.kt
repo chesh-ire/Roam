@@ -28,7 +28,7 @@ class HomeViewModelTest {
 
     private fun TestScope.open(): HomeViewModel {
         Dispatchers.setMain(dispatcher)
-        val vm = HomeViewModel(journal.observeEntries, journal.clock)
+        val vm = HomeViewModel(journal.observeEntries, journal.coverRepository, journal.fileStorage, journal.clock)
         backgroundScope.launch { vm.uiState.collect {} }
         return vm
     }

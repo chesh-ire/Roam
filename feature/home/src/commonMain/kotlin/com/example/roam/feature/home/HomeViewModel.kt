@@ -9,11 +9,14 @@ import com.example.roam.core.common.formatDate
 import com.example.roam.core.common.localDateOf
 import com.example.roam.core.domain.model.JournalEntry
 import com.example.roam.core.domain.model.label
+import com.example.roam.core.domain.repository.AttachmentRepository
 import com.example.roam.core.domain.richtext.summaryText
 import com.example.roam.core.domain.usecase.ObserveEntries
+import com.example.roam.platform.filesystem.FileStorage
 import kotlin.time.Clock
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
@@ -24,20 +27,21 @@ import kotlinx.coroutines.flow.stateIn
  */
 class HomeViewModel(
     observeEntries: ObserveEntries,
+    attachments: AttachmentRepository,
+    private val fileStorage: FileStorage,
     private val clock: Clock = Clock.System,
 ) : ViewModel() {
-    val uiState: StateFlow<HomeUiState> = observeEntries()
-        .map(::toFeed)
+    val uiState: StateFlow<HomeUiState> = combine(observeEntries(), attachments.observeCovers(), ::toFeed)
         .asLoadState()
         .map { feed -> HomeUiState(dateLine = editorialDate(localDateOf(clock.now().toEpochMilliseconds())), feed = feed) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
 
-    private fun toFeed(entries: List<JournalEntry>) = HomeFeed(
-        pinned = entries.filter { it.isPinned }.map { it.toHomeEntry() },
-        recent = entries.filterNot { it.isPinned }.take(RECENT_COUNT).map { it.toHomeEntry() },
+    private fun toFeed(entries: List<JournalEntry>, covers: Map<String, String>) = HomeFeed(
+        pinned = entries.filter { it.isPinned }.map { it.toHomeEntry(covers) },
+        recent = entries.filterNot { it.isPinned }.take(RECENT_COUNT).map { it.toHomeEntry(covers) },
     )
 
-    private fun JournalEntry.toHomeEntry(): HomeEntry {
+    private fun JournalEntry.toHomeEntry(covers: Map<String, String>): HomeEntry {
         val summary = summaryText()
         return HomeEntry(
             id = id,
@@ -45,6 +49,7 @@ class HomeViewModel(
             preview = summary.preview,
             meta = "${type.label} · ${formatDate(createdAt)}",
             pinned = isPinned,
+            imagePath = covers[id]?.let { fileStorage.absolutePath(it) },
         )
     }
 

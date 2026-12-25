@@ -11,6 +11,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(libs.compose.components.resources)
+            implementation(libs.coil.compose)
         }
         getByName("desktopTest").dependencies {
             implementation(libs.kotlin.test)

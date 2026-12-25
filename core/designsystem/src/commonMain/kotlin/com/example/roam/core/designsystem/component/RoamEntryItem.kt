@@ -41,44 +41,61 @@ fun RoamEntryItem(
     pinned: Boolean = false,
     prominent: Boolean = false,
     showDivider: Boolean = true,
+    imagePath: String? = null,
 ) {
     Column(modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick)) {
-        Column(
+        Row(
             modifier = Modifier.padding(vertical = RoamTheme.spacing.md),
-            verticalArrangement = Arrangement.spacedBy(RoamTheme.spacing.xs),
+            horizontalArrangement = Arrangement.spacedBy(RoamTheme.spacing.md),
         ) {
-            if (pinned || meta != null) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(RoamTheme.spacing.xs),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (pinned) {
-                        Box(Modifier.size(PinDotSize).clip(CircleShape).background(RoamTheme.colors.secondary))
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(RoamTheme.spacing.xs),
+            ) {
+                if (pinned || meta != null) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(RoamTheme.spacing.xs),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (pinned) {
+                            Box(Modifier.size(PinDotSize).clip(CircleShape).background(RoamTheme.colors.secondary))
+                        }
+                        Text(
+                            text = meta ?: "Pinned",
+                            style = RoamTheme.typography.caption,
+                            color = RoamTheme.colors.textSecondary,
+                        )
                     }
+                }
+                Text(
+                    text = title,
+                    style = if (prominent) RoamTheme.typography.headline else RoamTheme.typography.title,
+                    color = RoamTheme.colors.textPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (preview != null) {
                     Text(
-                        text = meta ?: "Pinned",
-                        style = RoamTheme.typography.caption,
+                        text = preview,
+                        style = RoamTheme.typography.body,
                         color = RoamTheme.colors.textSecondary,
+                        maxLines = if (prominent) 3 else 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
-            Text(
-                text = title,
-                style = if (prominent) RoamTheme.typography.headline else RoamTheme.typography.title,
-                color = RoamTheme.colors.textPrimary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (preview != null) {
-                Text(
-                    text = preview,
-                    style = RoamTheme.typography.body,
-                    color = RoamTheme.colors.textSecondary,
-                    maxLines = if (prominent) 3 else 2,
-                    overflow = TextOverflow.Ellipsis,
+            if (imagePath != null) {
+                val size = if (prominent) ThumbnailLarge else ThumbnailSmall
+                RoamImage(
+                    path = imagePath,
+                    contentDescription = null,
+                    modifier = Modifier.size(size).clip(RoamTheme.shapes.md),
                 )
             }
         }
         if (showDivider) RoamDivider()
     }
 }
+
+private val ThumbnailSmall = 64.dp
+private val ThumbnailLarge = 88.dp

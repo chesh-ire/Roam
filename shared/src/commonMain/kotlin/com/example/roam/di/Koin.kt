@@ -2,6 +2,9 @@ package com.example.roam.di
 
 import com.example.roam.core.data.di.dataModule
 import com.example.roam.core.database.databaseModule
+import com.example.roam.platform.filesystem.fileStorageModule
+import com.example.roam.platform.media.mediaModule
+import com.example.roam.platform.permissions.permissionsModule
 import com.example.roam.feature.home.di.homeModule
 import com.example.roam.feature.journal.di.journalModule
 import org.koin.core.KoinApplication
@@ -12,6 +15,9 @@ import org.koin.dsl.KoinAppDeclaration
 /** Every Koin module in the app. Add a module here when a core, feature or platform module gains one. */
 internal val appModules: List<Module> = listOf(
     databaseModule,
+    fileStorageModule,
+    mediaModule,
+    permissionsModule,
     dataModule,
     domainModule,
     homeModule,

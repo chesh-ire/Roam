@@ -1,20 +1,33 @@
 package com.example.roam.platform.filesystem
 
 /**
- * App-private file storage. All `path` arguments are relative to the app's storage
- * root (for example `media/2026/entry-42.jpg`); implementations decide where that root lives.
+ * App-private file storage. Every `relativePath` is relative to the app's storage root
+ * (for example `media/5f3c-….jpg`); implementations decide where that root lives, and it may move
+ * between app updates, so only relative paths are persisted.
  */
 interface FileStorage {
-    suspend fun write(path: String, bytes: ByteArray)
+    suspend fun write(relativePath: String, bytes: ByteArray)
 
-    /** Returns null if no file exists at [path]. */
-    suspend fun read(path: String): ByteArray?
+    /** Returns null if no file exists at [relativePath]. */
+    suspend fun read(relativePath: String): ByteArray?
 
-    suspend fun exists(path: String): Boolean
+    suspend fun exists(relativePath: String): Boolean
 
-    /** Returns true if a file was deleted. */
-    suspend fun delete(path: String): Boolean
+    /** Returns true if a file was deleted, false if there was nothing there. */
+    suspend fun delete(relativePath: String): Boolean
 
-    /** Copies content from a platform URI (e.g. a picked photo) into app storage at [destinationPath]. */
-    suspend fun importFrom(sourceUri: String, destinationPath: String)
+    /**
+     * Copies the bytes at [sourceUri] (a picker URI, file URL or path) into [directory] under a
+     * freshly generated unique name ending in `.[extension]`, and returns the new relative path.
+     *
+     * The copy is all-or-nothing: on any failure it throws [MediaImportException] and leaves no
+     * partial file behind, so a failed import cannot orphan a file.
+     */
+    suspend fun importUnique(sourceUri: String, directory: String, extension: String): String
+
+    /** The absolute filesystem path a stored [relativePath] resolves to, for image loaders. */
+    fun absolutePath(relativePath: String): String
 }
+
+/** A selected image could not be copied into app storage (missing, unreadable or write failed). */
+class MediaImportException(message: String, cause: Throwable? = null) : Exception(message, cause)

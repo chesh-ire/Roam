@@ -82,6 +82,8 @@ class FakeJournal {
         override suspend fun getById(id: String) = null
         override suspend fun getForEntry(entryId: String) = emptyList<com.example.roam.core.domain.model.Attachment>()
         override fun observeForEntry(entryId: String) = MutableStateFlow(emptyList<com.example.roam.core.domain.model.Attachment>())
+
+        override fun observeCovers() = MutableStateFlow(emptyMap<String, String>())
     }
 
     val createEntry = CreateEntry(entryRepository, collectionRepository, clock, ids)

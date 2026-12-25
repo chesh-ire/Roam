@@ -51,6 +51,8 @@ import com.example.roam.core.designsystem.component.RoamDivider
 import com.example.roam.core.designsystem.component.RoamDividerStyle
 import com.example.roam.core.designsystem.theme.RoamTheme
 import com.example.roam.core.domain.model.EntryType
+import com.example.roam.feature.journal.attachment.AttachmentsEditorUi
+import com.example.roam.feature.journal.attachment.AttachmentsState
 import com.example.roam.feature.journal.editor.EntryEditorUiState.Phase
 import com.example.roam.core.domain.model.label
 import com.example.roam.feature.journal.richtext.RichTextDraft
@@ -73,6 +75,7 @@ fun EntryEditorScreen(
     viewModel: EntryEditorViewModel = koinViewModel { parametersOf(entryId) },
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val attachments by viewModel.attachments.collectAsStateWithLifecycle()
 
     LaunchedEffect(uiState.result) { uiState.result?.let { onDone(it.entryId) } }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.flush() }
@@ -85,9 +88,16 @@ fun EntryEditorScreen(
             uiState = uiState,
             title = viewModel.title,
             body = viewModel.body,
+            attachments = attachments,
+            isCameraAvailable = viewModel.isCameraAvailable,
             onTitleChange = viewModel::onTitleChange,
             onBodyChange = viewModel::onBodyChange,
             onTypeChange = viewModel::onTypeChange,
+            onAddPhotos = viewModel::onAddPhotos,
+            onCapture = viewModel::onCapturePhoto,
+            onCaptionChange = viewModel::onCaptionChange,
+            onMovePhoto = viewModel::onMovePhoto,
+            onRemovePhoto = viewModel::onRemovePhoto,
             onDone = viewModel::done,
             modifier = modifier,
         )
@@ -99,9 +109,16 @@ internal fun EntryEditor(
     uiState: EntryEditorUiState,
     title: String,
     body: RichTextDraft,
+    attachments: AttachmentsState,
+    isCameraAvailable: Boolean,
     onTitleChange: (String) -> Unit,
     onBodyChange: (RichTextDraft) -> Unit,
     onTypeChange: (EntryType) -> Unit,
+    onAddPhotos: () -> Unit,
+    onCapture: () -> Unit,
+    onCaptionChange: (String, String) -> Unit,
+    onMovePhoto: (Int, Int) -> Unit,
+    onRemovePhoto: (String) -> Unit,
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -144,6 +161,15 @@ internal fun EntryEditor(
             } else {
                 UnreadableText("It can't be edited here, and will be kept as it is.")
             }
+            AttachmentsEditorUi(
+                state = attachments,
+                isCameraAvailable = isCameraAvailable,
+                onAddPhotos = onAddPhotos,
+                onCapture = onCapture,
+                onCaptionChange = onCaptionChange,
+                onMove = onMovePhoto,
+                onRemove = onRemovePhoto,
+            )
         }
         if (uiState.isBodyEditable) {
             RoamDivider()

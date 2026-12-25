@@ -7,6 +7,7 @@ import com.example.roam.core.domain.model.Attachment
 import com.example.roam.core.domain.repository.AttachmentRepository
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
 internal class SqlAttachmentRepository(
@@ -63,4 +64,7 @@ internal class SqlAttachmentRepository(
 
     override fun observeForEntry(entryId: String): Flow<List<Attachment>> =
         queries.selectByEntry(entryId).observeList(context) { it.toDomain() }
+
+    override fun observeCovers(): Flow<Map<String, String>> =
+        queries.selectCovers().observeList(context) { it.entry_id to it.local_path }.map { it.toMap() }
 }

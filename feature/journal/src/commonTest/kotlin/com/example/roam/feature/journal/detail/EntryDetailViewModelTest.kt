@@ -29,7 +29,10 @@ class EntryDetailViewModelTest {
     private fun viewModel(entryId: String): EntryDetailViewModel {
         Dispatchers.setMain(dispatcher)
         return EntryDetailViewModel(
-            entryId, journal.entryRepository, journal.collectionRepository, journal.updateEntry, journal.deleteEntry,
+            entryId, journal.entryRepository, journal.collectionRepository,
+            com.example.roam.feature.journal.attachment.FakeAttachmentRepository(),
+            com.example.roam.feature.journal.attachment.FakeFileStorage(),
+            journal.updateEntry, journal.deleteEntry,
         )
     }
 

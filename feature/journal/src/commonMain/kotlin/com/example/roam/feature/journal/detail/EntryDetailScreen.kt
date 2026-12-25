@@ -37,6 +37,12 @@ import com.example.roam.core.designsystem.component.RoamDivider
 import com.example.roam.core.designsystem.component.RoamDividerStyle
 import com.example.roam.core.designsystem.theme.RoamTheme
 import com.example.roam.core.domain.richtext.RichTextDecodeResult
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import com.example.roam.core.designsystem.component.RoamImage
+import com.example.roam.feature.journal.attachment.ImageViewer
 import com.example.roam.feature.journal.editor.PageWidth
 import com.example.roam.feature.journal.editor.UnreadableText
 import com.example.roam.feature.journal.richtext.RichTextView
@@ -103,6 +109,8 @@ internal fun EntryPage(
     val spacing = RoamTheme.spacing
     val colors = RoamTheme.colors
     val type = RoamTheme.typography
+    var openedPhoto by rememberSaveable(stateSaver = DetailPhotoSaver) { mutableStateOf<DetailPhoto?>(null) }
+    openedPhoto?.let { photo -> ImageViewer(photo.path, photo.caption, onClose = { openedPhoto = null }) }
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -138,6 +146,14 @@ internal fun EntryPage(
                     null -> Unit
                     is RichTextDecodeResult.Success -> RichTextView(content.document)
                     else -> UnreadableText("It is still stored safely.")
+                }
+                if (entry.photos.isNotEmpty()) {
+                    if (entry.title != null || entry.content != null) {
+                        RoamDivider(style = RoamDividerStyle.Stitched)
+                    }
+                    entry.photos.forEach { photo ->
+                        EntryPhoto(photo, onOpen = { openedPhoto = photo })
+                    }
                 }
             }
         }
@@ -177,3 +193,27 @@ private fun DeleteDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
         shape = RoamTheme.shapes.lg,
     )
 }
+
+@Composable
+private fun EntryPhoto(photo: DetailPhoto, onOpen: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(RoamTheme.spacing.xs)) {
+        RoamImage(
+            path = photo.path,
+            contentDescription = photo.caption ?: "Photograph",
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(4f / 3f)
+                .clip(RoamTheme.shapes.md)
+                .clickable(role = Role.Button, onClick = onOpen),
+        )
+        if (photo.caption != null) {
+            Text(photo.caption, style = RoamTheme.typography.caption, color = RoamTheme.colors.textSecondary)
+        }
+    }
+}
+
+// A photo is identified by its stable file path, which is enough to restore the open viewer.
+private val DetailPhotoSaver = androidx.compose.runtime.saveable.Saver<DetailPhoto?, List<String?>>(
+    save = { it?.let { photo -> listOf(photo.path, photo.caption) } },
+    restore = { it.firstOrNull()?.let { path -> DetailPhoto(path!!, it.getOrNull(1)) } },
+)

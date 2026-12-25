@@ -20,4 +20,7 @@ interface AttachmentRepository {
     suspend fun getForEntry(entryId: String): List<Attachment>
 
     fun observeForEntry(entryId: String): Flow<List<Attachment>>
+
+    /** The first image path of every entry that has one, keyed by entry id, for list thumbnails. */
+    fun observeCovers(): Flow<Map<String, String>>
 }

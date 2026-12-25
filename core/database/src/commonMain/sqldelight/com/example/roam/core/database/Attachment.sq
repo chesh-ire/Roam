@@ -31,3 +31,7 @@ SELECT * FROM attachment WHERE id = ?;
 
 selectByEntry:
 SELECT * FROM attachment WHERE entry_id = ? ORDER BY sort_order, created_at, id;
+
+-- The first image of each entry (lowest sort order), for list thumbnails.
+selectCovers:
+SELECT entry_id, local_path, MIN(sort_order) FROM attachment GROUP BY entry_id;

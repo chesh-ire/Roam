@@ -1,25 +1,27 @@
 package com.example.roam.platform.media
 
-enum class MediaType { Photo, Video }
-
 /**
- * Media returned by the platform picker or camera.
- * [uri] is a platform URI (content://, file://, or a PHAsset local identifier);
- * copy it into app storage with `FileStorage` before persisting a reference.
+ * An image chosen from the library or captured by the camera.
+ *
+ * @property uri a platform URI (content://, file://, a path or a PHAsset identifier). It may be
+ * temporary, so copy it into app storage promptly.
+ * @property mimeType the source MIME type if known, e.g. "image/jpeg".
+ * @property fileExtension a lowercase extension to store the copy under, e.g. "jpg".
  */
-data class PickedMedia(
+data class PickedImage(
     val uri: String,
-    val type: MediaType,
     val mimeType: String?,
+    val fileExtension: String,
 )
 
-/** Selects existing media from the device library. Returns an empty list if the user cancels. */
-interface MediaPicker {
-    suspend fun pick(types: Set<MediaType>, maxItems: Int = 1): List<PickedMedia>
+/** Selects existing images from the device library. Returns an empty list if the user cancels. */
+interface ImagePicker {
+    /** @param maxItems upper bound on the selection; implementations may select fewer. */
+    suspend fun pickImages(maxItems: Int = 10): List<PickedImage>
 }
 
-/** Captures new media with the device camera. Returns null if the user cancels. */
+/** Captures a new photograph with the device camera. Returns null if unavailable or cancelled. */
 interface CameraCapture {
     val isAvailable: Boolean
-    suspend fun capture(type: MediaType): PickedMedia?
+    suspend fun capturePhoto(): PickedImage?
 }

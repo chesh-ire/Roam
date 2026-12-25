@@ -80,6 +80,11 @@ class FakeJournal {
 
         override fun observeForEntry(entryId: String) = attachmentRows.map { it.forEntry(entryId) }
 
+        override fun observeCovers() = attachmentRows.map { rows ->
+            rows.values.groupBy { it.entryId }
+                .mapValues { (_, list) -> list.minByOrNull { a -> a.sortOrder }!!.localPath }
+        }
+
         private fun Map<String, Attachment>.forEntry(entryId: String) =
             values.filter { it.entryId == entryId }.sortedBy { it.sortOrder }
     }

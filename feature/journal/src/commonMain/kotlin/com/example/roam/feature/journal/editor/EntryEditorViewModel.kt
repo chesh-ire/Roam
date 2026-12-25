@@ -17,6 +17,8 @@ import com.example.roam.core.domain.usecase.CreateEntry
 import com.example.roam.core.domain.usecase.GetEntryById
 import com.example.roam.core.domain.usecase.NewEntry
 import com.example.roam.core.domain.usecase.UpdateEntry
+import com.example.roam.feature.journal.attachment.AttachmentEditor
+import com.example.roam.feature.journal.attachment.AttachmentsState
 import com.example.roam.feature.journal.editor.EntryEditorUiState.Phase
 import com.example.roam.feature.journal.richtext.RichTextDraft
 import kotlin.time.Duration.Companion.milliseconds
@@ -44,7 +46,11 @@ class EntryEditorViewModel(
     private val createEntry: CreateEntry,
     private val updateEntry: UpdateEntry,
     private val saves: EntrySaves,
+    private val attachmentEditor: AttachmentEditor,
 ) : ViewModel() {
+    /** The images attached to this entry, imported and reordered as the user works. */
+    val attachments: StateFlow<AttachmentsState> = attachmentEditor.state
+    val isCameraAvailable: Boolean get() = attachmentEditor.isCameraAvailable
     // Compose state rather than part of the flow: a text field must see its own change at once, and
     // a flow delivers it later, which drops characters during fast typing.
     var title by mutableStateOf("")
@@ -89,6 +95,30 @@ class EntryEditorViewModel(
         if (type == _uiState.value.type) return
         _uiState.update { it.copy(type = type) }
         onEdited()
+    }
+
+    /** Opens the system photo picker and imports the chosen images. */
+    fun onAddPhotos() = withAttachments { attachmentEditor.addFromLibrary() }
+
+    fun onCapturePhoto() = withAttachments { attachmentEditor.capture() }
+
+    fun onCaptionChange(id: String, caption: String) {
+        attachmentEditor.setCaption(id, caption)
+        onEdited()
+    }
+
+    fun onMovePhoto(fromIndex: Int, toIndex: Int) {
+        attachmentEditor.move(fromIndex, toIndex)
+        onEdited()
+    }
+
+    fun onRemovePhoto(id: String) = withAttachments { attachmentEditor.remove(id) }
+
+    private fun withAttachments(block: suspend () -> Unit) {
+        viewModelScope.launch {
+            block()
+            onEdited() // attachments count toward a meaningful entry, so save
+        }
     }
 
     /** Saves now. [EntryEditorUiState.result] is set if that works, or if there was nothing to save. */
@@ -139,6 +169,7 @@ class EntryEditorViewModel(
                 isBodyEditable = decoded == null || decoded is RichTextDecodeResult.Success,
             )
         }
+        viewModelScope.launch { attachmentEditor.load(entry.id) }
     }
 
     private fun onEdited() {
@@ -155,7 +186,8 @@ class EntryEditorViewModel(
     private suspend fun save(): Boolean = saving.withLock {
         if (revision == savedRevision) return true
         val current = stored
-        if (current == null && title.isBlank() && body.text.isBlank()) {
+        // A photo on its own is enough to make an entry worth keeping.
+        if (current == null && title.isBlank() && body.text.isBlank() && attachmentEditor.state.value.isEmpty) {
             _uiState.update { it.copy(saveState = SaveState.Idle) }
             return true
         }
@@ -166,7 +198,15 @@ class EntryEditorViewModel(
         _uiState.update { it.copy(saveState = SaveState.Saving) }
         val result = try {
             if (current == null) {
-                createEntry(NewEntry(type = type, title = title, content = RichTextCodec.encode(document)))
+                // New entry and its images are written in one transaction.
+                createEntry(
+                    NewEntry(
+                        type = type,
+                        title = title,
+                        content = RichTextCodec.encode(document),
+                        attachments = attachmentEditor.asNewAttachments(),
+                    ),
+                )
             } else {
                 // Text that was not edited keeps its stored form, including text this version cannot read.
                 val keepsContent = !_uiState.value.isBodyEditable || document == storedDocument
@@ -182,6 +222,17 @@ class EntryEditorViewModel(
         if (result !is DomainResult.Success) {
             val isEmpty = result == DomainResult.Failure(DomainError.EmptyEntry)
             _uiState.update { it.copy(saveState = if (isEmpty) SaveState.Empty else SaveState.Failed) }
+            return false
+        }
+        // The entry row now exists. A brand-new entry already stored its images in the same
+        // transaction, so it just adopts them; an edited one applies its additions, captions, order
+        // and removals.
+        try {
+            if (current == null) attachmentEditor.adoptCreated(result.value.id) else attachmentEditor.persist(result.value.id)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            _uiState.update { it.copy(saveState = SaveState.Failed) }
             return false
         }
         stored = result.value

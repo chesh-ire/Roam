@@ -131,6 +131,7 @@ private fun Entry(entry: HomeEntry, prominent: Boolean, onOpenEntry: (String) ->
         meta = entry.meta,
         pinned = entry.pinned,
         prominent = prominent,
+        imagePath = entry.imagePath,
     )
 }
 

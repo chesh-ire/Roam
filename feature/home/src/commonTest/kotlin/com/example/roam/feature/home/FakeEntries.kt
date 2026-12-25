@@ -43,6 +43,26 @@ class FakeEntries {
 
     val observeEntries = ObserveEntries(repository)
 
+    // Home only reads covers (always empty here) and resolves absolute paths.
+    val coverRepository = object : com.example.roam.core.domain.repository.AttachmentRepository {
+        override suspend fun add(attachments: List<com.example.roam.core.domain.model.Attachment>) = Unit
+        override suspend fun update(attachment: com.example.roam.core.domain.model.Attachment) = Unit
+        override suspend fun reorder(entryId: String, orderedIds: List<String>) = Unit
+        override suspend fun delete(id: String) = Unit
+        override suspend fun getById(id: String) = null
+        override suspend fun getForEntry(entryId: String) = emptyList<com.example.roam.core.domain.model.Attachment>()
+        override fun observeForEntry(entryId: String) = MutableStateFlow(emptyList<com.example.roam.core.domain.model.Attachment>())
+        override fun observeCovers() = MutableStateFlow(emptyMap<String, String>())
+    }
+    val fileStorage = object : com.example.roam.platform.filesystem.FileStorage {
+        override suspend fun write(relativePath: String, bytes: ByteArray) = Unit
+        override suspend fun read(relativePath: String): ByteArray? = null
+        override suspend fun exists(relativePath: String) = false
+        override suspend fun delete(relativePath: String) = false
+        override suspend fun importUnique(sourceUri: String, directory: String, extension: String) = "$directory/x.$extension"
+        override fun absolutePath(relativePath: String) = "/fake/$relativePath"
+    }
+
     fun put(
         id: String,
         title: String? = id,

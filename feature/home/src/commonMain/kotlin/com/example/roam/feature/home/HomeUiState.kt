@@ -27,4 +27,6 @@ data class HomeEntry(
     val preview: String?,
     val meta: String,
     val pinned: Boolean,
+    /** Absolute path of the entry's first photo, for a feed thumbnail, or null. */
+    val imagePath: String? = null,
 )
