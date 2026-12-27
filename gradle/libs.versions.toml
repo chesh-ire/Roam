@@ -18,6 +18,7 @@ kotlinxDatetime = "0.7.1"
 sqldelight = "2.4.1"
 koin = "4.2.2"
 coil = "3.6.3"
+okio = "3.18.1"
 minSdk = "24"
 compileSdk = "37"
 
@@ -63,6 +64,7 @@ koin-android = { group = "io.insert-koin", name = "koin-android", version.ref = 
 koin-compose-viewmodel = { group = "io.insert-koin", name = "koin-compose-viewmodel", version.ref = "koin" }
 coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }
 coil-core = { group = "io.coil-kt.coil3", name = "coil-core", version.ref = "coil" }
+okio = { group = "com.squareup.okio", name = "okio", version.ref = "okio" }
 koin-test = { group = "io.insert-koin", name = "koin-test", version.ref = "koin" }
 kotlin-test = { group = "org.jetbrains.kotlin", name = "kotlin-test", version.ref = "kotlin" }
 

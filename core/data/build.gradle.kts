@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.roam.kmp.library)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 kotlin {
@@ -8,7 +9,10 @@ kotlin {
             api(project(":core:domain"))
             implementation(project(":core:common"))
             implementation(project(":core:database"))
+            implementation(project(":platform:filesystem"))
             implementation(libs.koin.core)
+            implementation(libs.okio)
+            implementation(libs.kotlinx.serialization.json)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)

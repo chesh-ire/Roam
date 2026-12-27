@@ -10,6 +10,7 @@ kotlin {
         }
         androidMain.dependencies {
             implementation(libs.koin.android)
+            implementation(libs.androidx.core.ktx)
         }
         getByName("desktopTest").dependencies {
             implementation(libs.kotlin.test)

@@ -2,11 +2,13 @@ package com.example.roam.di
 
 import com.example.roam.core.data.di.dataModule
 import com.example.roam.core.database.databaseModule
+import com.example.roam.platform.filesystem.documentExporterModule
 import com.example.roam.platform.filesystem.fileStorageModule
 import com.example.roam.platform.media.mediaModule
 import com.example.roam.platform.permissions.permissionsModule
 import com.example.roam.feature.collections.di.collectionsModule
 import com.example.roam.feature.search.di.searchModule
+import com.example.roam.feature.settings.di.settingsModule
 import com.example.roam.feature.home.di.homeModule
 import com.example.roam.feature.journal.di.journalModule
 import org.koin.core.KoinApplication
@@ -18,6 +20,7 @@ import org.koin.dsl.KoinAppDeclaration
 internal val appModules: List<Module> = listOf(
     databaseModule,
     fileStorageModule,
+    documentExporterModule,
     mediaModule,
     permissionsModule,
     dataModule,
@@ -26,6 +29,7 @@ internal val appModules: List<Module> = listOf(
     journalModule,
     collectionsModule,
     searchModule,
+    settingsModule,
 )
 
 /**

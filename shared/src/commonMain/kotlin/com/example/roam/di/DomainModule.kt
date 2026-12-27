@@ -1,5 +1,6 @@
 package com.example.roam.di
 
+import com.example.roam.core.common.AppInfo
 import com.example.roam.core.domain.model.IdGenerator
 import com.example.roam.core.domain.usecase.AddTagToEntry
 import com.example.roam.core.domain.usecase.AssignEntryToCollection
@@ -18,6 +19,7 @@ import com.example.roam.core.domain.usecase.RenameTag
 import com.example.roam.core.domain.usecase.UpdateCollection
 import com.example.roam.core.domain.usecase.ClearSearchHistory
 import com.example.roam.core.domain.usecase.CreateEntry
+import com.example.roam.core.domain.usecase.ExportJournal
 import com.example.roam.core.domain.usecase.DeleteEntry
 import com.example.roam.core.domain.usecase.GetEntryById
 import com.example.roam.core.domain.usecase.ObserveEntries
@@ -30,6 +32,7 @@ import org.koin.dsl.module
 internal val domainModule: Module = module {
     single<Clock> { Clock.System }
     single<IdGenerator> { IdGenerator.Uuids }
+    single { AppInfo(version = "1.0") }
 
     factory { CreateEntry(get(), get(), get(), get()) }
     factory { UpdateEntry(get(), get(), get(), get()) }
@@ -55,4 +58,5 @@ internal val domainModule: Module = module {
     factory { ObserveRecentSearches(get()) }
     factory { RecordSearch(get()) }
     factory { ClearSearchHistory(get()) }
+    factory { ExportJournal(get()) }
 }

@@ -2,4 +2,6 @@
 <paths>
     <!-- Camera captures are written to this private cache subdirectory before being copied in. -->
     <cache-path name="camera" path="camera/" />
+    <!-- The export archive is written here before being shared. -->
+    <files-path name="exports" path="export/" />
 </paths>

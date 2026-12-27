@@ -144,7 +144,7 @@ class RoamNavigationTest {
         const val JOURNAL = "Your journal is open"
         const val COLLECTIONS = "Chapters of your journal"
         const val SEARCH = "Rediscover anything"
-        const val SETTINGS = "Preferences will live here."
+        const val SETTINGS = "Export"
         const val CAPTURE = "Begin with a thought."
     }
 }
