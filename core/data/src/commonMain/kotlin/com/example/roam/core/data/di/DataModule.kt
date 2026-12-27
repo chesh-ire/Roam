@@ -3,10 +3,12 @@ package com.example.roam.core.data.di
 import com.example.roam.core.data.repository.SqlAttachmentRepository
 import com.example.roam.core.data.repository.SqlCollectionRepository
 import com.example.roam.core.data.repository.SqlJournalEntryRepository
+import com.example.roam.core.data.repository.SqlSearchHistoryRepository
 import com.example.roam.core.data.repository.SqlTagRepository
 import com.example.roam.core.domain.repository.AttachmentRepository
 import com.example.roam.core.domain.repository.CollectionRepository
 import com.example.roam.core.domain.repository.JournalEntryRepository
+import com.example.roam.core.domain.repository.SearchHistoryRepository
 import com.example.roam.core.domain.repository.TagRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -27,4 +29,5 @@ val dataModule: Module = module {
     single<AttachmentRepository> { SqlAttachmentRepository(get(), get<CoroutineDispatcher>(DatabaseDispatcher)) }
     single<CollectionRepository> { SqlCollectionRepository(get(), get<CoroutineDispatcher>(DatabaseDispatcher)) }
     single<TagRepository> { SqlTagRepository(get(), get<CoroutineDispatcher>(DatabaseDispatcher)) }
+    single<SearchHistoryRepository> { SqlSearchHistoryRepository(get(), get<CoroutineDispatcher>(DatabaseDispatcher), get()) }
 }

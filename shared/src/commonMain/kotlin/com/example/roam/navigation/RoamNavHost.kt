@@ -55,7 +55,7 @@ internal fun RoamNavHost(
         composable<RoamRoute.TagEntries> { backStackEntry ->
             TagEntriesScreen(tagId = backStackEntry.toRoute<RoamRoute.TagEntries>().tagId, onOpenEntry = openEntry)
         }
-        composable<RoamRoute.Search> { SearchScreen() }
+        composable<RoamRoute.Search> { SearchScreen(onOpenEntry = openEntry) }
         composable<RoamRoute.Settings> { SettingsScreen() }
         composable<RoamRoute.Capture> {
             EntryEditorScreen(entryId = null, onDone = { navController.leaveEditor(RoamRoute.Capture, it) })

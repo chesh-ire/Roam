@@ -74,3 +74,31 @@ selectCollectionEntryCounts:
 SELECT collection_id, COUNT(*) AS count FROM journal_entry
 WHERE collection_id IS NOT NULL AND deleted_at IS NULL
 GROUP BY collection_id;
+
+-- Global search with filters. Matches the query (already lowercased, whitespace-collapsed) against
+-- the entry's title+text (search_text), its type name, its collection name and its tag names, so a
+-- photo entry is found by its title, caption text or tags. Multi-valued filters are passed as
+-- pipe-delimited strings (e.g. "|THOUGHT|NOTE|") so an empty filter is just the empty string and no
+-- dynamic IN list is needed; selected tags use OR semantics. Deleted entries are always excluded.
+searchFiltered:
+SELECT journal_entry.*
+FROM journal_entry
+LEFT JOIN collection ON collection.id = journal_entry.collection_id
+WHERE journal_entry.deleted_at IS NULL
+  AND (:query = ''
+       OR instr(journal_entry.search_text, :query) > 0
+       OR instr(lower(journal_entry.type), :query) > 0
+       OR (collection.name IS NOT NULL AND instr(lower(collection.name), :query) > 0)
+       OR EXISTS (SELECT 1 FROM entry_tag et JOIN tag t ON t.id = et.tag_id
+                  WHERE et.entry_id = journal_entry.id AND instr(t.normalized_name, :query) > 0))
+  AND (:types = '' OR instr(:types, '|' || journal_entry.type || '|') > 0)
+  AND (:collectionId IS NULL OR journal_entry.collection_id = :collectionId)
+  AND (:tagIds = '' OR EXISTS (SELECT 1 FROM entry_tag et2
+                               WHERE et2.entry_id = journal_entry.id AND instr(:tagIds, '|' || et2.tag_id || '|') > 0))
+  AND (:pinnedOnly = 0 OR journal_entry.is_pinned = 1)
+  AND (:fromMillis IS NULL OR journal_entry.created_at >= :fromMillis)
+  AND (:toMillis IS NULL OR journal_entry.created_at <= :toMillis)
+ORDER BY
+  CASE :sort WHEN 'UPDATED' THEN -journal_entry.updated_at WHEN 'OLDEST' THEN journal_entry.created_at
+             ELSE -journal_entry.created_at END,
+  journal_entry.id DESC;

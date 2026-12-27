@@ -1,0 +1,7 @@
+-- Version 2 -> 3: local recent-search history.
+CREATE TABLE search_query (
+    query TEXT NOT NULL PRIMARY KEY,
+    searched_at INTEGER NOT NULL
+);
+
+CREATE INDEX search_query_recent ON search_query(searched_at DESC);

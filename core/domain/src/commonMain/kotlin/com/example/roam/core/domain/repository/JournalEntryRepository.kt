@@ -37,4 +37,10 @@ interface JournalEntryRepository {
 
     /** Entries carrying the given tag, in the same order as the timeline. */
     fun observeByTag(tagId: String): Flow<List<JournalEntry>>
+
+    /**
+     * Entries matching [criteria], filtered and sorted in the database. Searches title and text,
+     * type, collection name and tag names; excludes deleted entries.
+     */
+    fun searchFiltered(criteria: com.example.roam.core.domain.usecase.SearchCriteria): Flow<List<JournalEntry>>
 }

@@ -6,6 +6,7 @@ import com.example.roam.core.database.RoamDatabase
 import com.example.roam.core.domain.model.Attachment
 import com.example.roam.core.domain.model.JournalEntry
 import com.example.roam.core.domain.repository.JournalEntryRepository
+import com.example.roam.core.domain.usecase.SearchCriteria
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -69,4 +70,27 @@ internal class SqlJournalEntryRepository(
 
     override fun observeByTag(tagId: String): Flow<List<JournalEntry>> =
         queries.selectByTag(tagId).observeList(context) { it.toDomain() }
+
+    override fun searchFiltered(criteria: SearchCriteria): Flow<List<JournalEntry>> {
+        // The query is lowercased and its whitespace collapsed so substring matching lines up with
+        // the stored search_text; multi-valued filters become pipe-delimited strings.
+        val query = criteria.query.trim().lowercase().replace(WHITESPACE, " ")
+        return queries.searchFiltered(
+            query = query,
+            types = criteria.types.joinToPipes { it.name },
+            collectionId = criteria.collectionId,
+            tagIds = criteria.tagIds.joinToPipes { it },
+            pinnedOnly = if (criteria.pinnedOnly) 1 else 0,
+            fromMillis = criteria.from,
+            toMillis = criteria.to,
+            sort = criteria.sort.name.uppercase(),
+        ).observeList(context) { it.toDomain() }
+    }
+
+    private fun <T> Set<T>.joinToPipes(key: (T) -> String): String =
+        if (isEmpty()) "" else joinToString(separator = "|", prefix = "|", postfix = "|") { key(it) }
+
+    private companion object {
+        val WHITESPACE = Regex("\\s+")
+    }
 }

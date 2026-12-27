@@ -40,6 +40,8 @@ class FakeJournal {
         override fun observeByCollection(collectionId: String) = observe { it.collectionId == collectionId }
         override fun search(query: String) = observe { it.title?.contains(query, true) == true }
         override fun observeByTag(tagId: String) = observe { false }
+        override fun searchFiltered(criteria: com.example.roam.core.domain.usecase.SearchCriteria) = observeAll()
+
         private fun observe(p: (JournalEntry) -> Boolean): Flow<List<JournalEntry>> = entryRows.map { rows ->
             rows.values.filter { it.deletedAt == null && p(it) }
                 .sortedWith(compareByDescending<JournalEntry> { it.isPinned }.thenByDescending { it.createdAt })

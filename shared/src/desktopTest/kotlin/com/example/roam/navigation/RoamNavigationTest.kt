@@ -143,7 +143,7 @@ class RoamNavigationTest {
         const val HOME = "A field journal for the curious."
         const val JOURNAL = "Your journal is open"
         const val COLLECTIONS = "Chapters of your journal"
-        const val SEARCH = "Find any moment you have recorded."
+        const val SEARCH = "Rediscover anything"
         const val SETTINGS = "Preferences will live here."
         const val CAPTURE = "Begin with a thought."
     }

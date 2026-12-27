@@ -1,0 +1,23 @@
+-- Recent search terms, most recent first. Only the typed query is stored, never entry content.
+CREATE TABLE search_query (
+    query TEXT NOT NULL PRIMARY KEY,
+    searched_at INTEGER NOT NULL
+);
+
+CREATE INDEX search_query_recent ON search_query(searched_at DESC);
+
+-- Re-recording a query moves it to the top rather than duplicating it.
+record:
+INSERT OR REPLACE INTO search_query(query, searched_at) VALUES (?, ?);
+
+selectRecent:
+SELECT query FROM search_query ORDER BY searched_at DESC LIMIT :limit;
+
+-- Keeps only the :keep most recent queries.
+trim:
+DELETE FROM search_query WHERE query NOT IN (
+    SELECT query FROM search_query ORDER BY searched_at DESC LIMIT :keep
+);
+
+clear:
+DELETE FROM search_query;

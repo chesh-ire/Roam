@@ -9,10 +9,14 @@ import com.example.roam.core.domain.usecase.DeleteCollection
 import com.example.roam.core.domain.usecase.DeleteTag
 import com.example.roam.core.domain.usecase.ObserveCollections
 import com.example.roam.core.domain.usecase.ObserveEntriesByTag
+import com.example.roam.core.domain.usecase.ObserveRecentSearches
+import com.example.roam.core.domain.usecase.RecordSearch
+import com.example.roam.core.domain.usecase.SearchJournal
 import com.example.roam.core.domain.usecase.RemoveTagFromEntry
 import com.example.roam.core.domain.usecase.ObserveTags
 import com.example.roam.core.domain.usecase.RenameTag
 import com.example.roam.core.domain.usecase.UpdateCollection
+import com.example.roam.core.domain.usecase.ClearSearchHistory
 import com.example.roam.core.domain.usecase.CreateEntry
 import com.example.roam.core.domain.usecase.DeleteEntry
 import com.example.roam.core.domain.usecase.GetEntryById
@@ -46,4 +50,9 @@ internal val domainModule: Module = module {
     factory { CreateTag(get(), get()) }
     factory { RenameTag(get()) }
     factory { DeleteTag(get()) }
+
+    factory { SearchJournal(get()) }
+    factory { ObserveRecentSearches(get()) }
+    factory { RecordSearch(get()) }
+    factory { ClearSearchHistory(get()) }
 }

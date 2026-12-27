@@ -70,6 +70,8 @@ class FakeJournal {
             entries.map { timeline(it.values.filter { e -> e.title?.contains(query, true) == true }) }
 
         override fun observeByTag(tagId: String) = entries.map { timeline(emptyList()) }
+        override fun searchFiltered(criteria: com.example.roam.core.domain.usecase.SearchCriteria) = entries.map { timeline(emptyList()) }
+
 
         private fun timeline(values: Iterable<JournalEntry>) = values.filter { it.deletedAt == null }
             .sortedWith(compareByDescending<JournalEntry> { it.isPinned }.thenByDescending { it.createdAt })

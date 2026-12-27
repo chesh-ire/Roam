@@ -24,8 +24,8 @@ class RoamDatabaseTest {
     }
 
     @Test
-    fun `schema version is 2`() {
-        assertEquals(2L, RoamDatabase.Schema.version)
+    fun `schema version is 3`() {
+        assertEquals(3L, RoamDatabase.Schema.version)
     }
 
     @Test
@@ -70,7 +70,7 @@ class RoamDatabaseTest {
 
         val driver = openDriver()
         val database = factory.createDatabase(driver)
-        assertEquals(2L, driver.pragmaLong("user_version"))
+        assertEquals(3L, driver.pragmaLong("user_version"))
         assertEquals("v", database.metadataQueries.selectValue("k").executeAsOne())
         assertEquals(emptyList(), database.journalEntryQueries.selectAll().executeAsList())
     }

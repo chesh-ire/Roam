@@ -58,6 +58,16 @@ class FakeJournal {
         override fun observeByTag(tagId: String) = observe { entry ->
             entryTagRows.value.any { it.entryId == entry.id && it.tagId == tagId }
         }
+        override fun searchFiltered(criteria: com.example.roam.core.domain.usecase.SearchCriteria) = entryRows.map { rows ->
+            rows.values.filter { e ->
+                e.deletedAt == null &&
+                    (criteria.query.isBlank() || e.title?.contains(criteria.query, true) == true) &&
+                    (criteria.types.isEmpty() || e.type in criteria.types) &&
+                    (criteria.collectionId == null || e.collectionId == criteria.collectionId) &&
+                    (!criteria.pinnedOnly || e.isPinned)
+            }.sortedByDescending { it.createdAt }
+        }
+
 
         private fun observe(matches: (JournalEntry) -> Boolean): Flow<List<JournalEntry>> = entryRows.map { rows ->
             rows.values.filter { it.deletedAt == null && matches(it) }
