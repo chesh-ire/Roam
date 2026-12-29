@@ -41,6 +41,7 @@ class JournalImportTest {
         override suspend fun delete(relativePath: String) = File(root, relativePath).delete()
         override suspend fun importUnique(sourceUri: String, directory: String, extension: String) = ""
         override fun absolutePath(relativePath: String) = File(root, relativePath).absolutePath
+        override suspend fun directorySize(relativeDirectory: String) = 0L
     }
 
     @AfterTest

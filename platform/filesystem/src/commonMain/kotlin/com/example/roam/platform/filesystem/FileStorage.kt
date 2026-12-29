@@ -27,6 +27,9 @@ interface FileStorage {
 
     /** The absolute filesystem path a stored [relativePath] resolves to, for image loaders. */
     fun absolutePath(relativePath: String): String
+
+    /** The total size in bytes of the files stored under [relativeDirectory], or 0 if it is empty. */
+    suspend fun directorySize(relativeDirectory: String): Long
 }
 
 /** A selected image could not be copied into app storage (missing, unreadable or write failed). */

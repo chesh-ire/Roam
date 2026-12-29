@@ -29,7 +29,7 @@ class JournalTimelineTest {
 
     private fun TestScope.open(): JournalViewModel {
         Dispatchers.setMain(dispatcher)
-        val vm = JournalViewModel(journal.observeEntries, journal.clock)
+        val vm = JournalViewModel(journal.observeEntries, FakePreferences(), journal.clock)
         backgroundScope.launch { vm.uiState.collect {} }
         return vm
     }

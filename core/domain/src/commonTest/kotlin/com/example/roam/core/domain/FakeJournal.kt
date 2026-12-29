@@ -58,6 +58,8 @@ class FakeJournal {
         override fun observeByTag(tagId: String) = observe { entry ->
             entryTagRows.value.any { it.entryId == entry.id && it.tagId == tagId }
         }
+        override suspend fun count() = entryRows.value.values.count { it.deletedAt == null }
+
         override fun searchFiltered(criteria: com.example.roam.core.domain.usecase.SearchCriteria) = entryRows.map { rows ->
             rows.values.filter { e ->
                 e.deletedAt == null &&
@@ -94,6 +96,8 @@ class FakeJournal {
 
         override fun observeForEntry(entryId: String) = attachmentRows.map { it.forEntry(entryId) }
 
+        override suspend fun count() = attachmentRows.value.size
+
         override fun observeCovers() = attachmentRows.map { rows ->
             rows.values.groupBy { it.entryId }
                 .mapValues { (_, list) -> list.minByOrNull { a -> a.sortOrder }!!.localPath }
@@ -124,6 +128,8 @@ class FakeJournal {
             rows.values.filter { it.deletedAt == null && it.collectionId != null }
                 .groupingBy { it.collectionId!! }.eachCount()
         }
+
+        override suspend fun count() = collectionRows.value.size
 
         override fun observeCovers() = collectionRows.map { rows ->
             rows.values.mapNotNull { collection ->

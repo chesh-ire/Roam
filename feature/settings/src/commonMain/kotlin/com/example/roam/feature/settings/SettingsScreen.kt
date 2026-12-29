@@ -50,8 +50,10 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(spacing.xl),
         ) {
             Text("Settings", style = RoamTheme.typography.display, color = RoamTheme.colors.textPrimary)
-            ExportSection(uiState.export, onExport = viewModel::exportJournal, onDismiss = viewModel::dismissExportStatus)
-            ImportSection(uiState.import, viewModel)
+            AppearanceSection(uiState.preferences.theme, viewModel::setTheme)
+            JournalSection(uiState.preferences.journalSort, viewModel::setJournalSort)
+            StorageAndBackupSection(uiState, viewModel)
+            AboutSection(uiState)
         }
     }
 
@@ -209,6 +211,95 @@ private fun StatusCard(message: String, isProblem: Boolean, onDismiss: () -> Uni
             RoamButton("Dismiss", onClick = onDismiss, style = RoamButtonStyle.Quiet)
         }
     }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AppearanceSection(theme: com.example.roam.core.domain.preferences.ThemePreference, onTheme: (com.example.roam.core.domain.preferences.ThemePreference) -> Unit) {
+    val options = com.example.roam.core.domain.preferences.ThemePreference.entries
+    Column(verticalArrangement = Arrangement.spacedBy(RoamTheme.spacing.md)) {
+        RoamSectionHeader("Appearance")
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(RoamTheme.spacing.sm), verticalArrangement = Arrangement.spacedBy(RoamTheme.spacing.sm)) {
+            options.forEach { option ->
+                RoamTag(label = option.themeLabel(), selected = option == theme, onClick = { onTheme(option) })
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun JournalSection(sort: com.example.roam.core.domain.usecase.SearchSort, onSort: (com.example.roam.core.domain.usecase.SearchSort) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(RoamTheme.spacing.md)) {
+        RoamSectionHeader("Journal")
+        Text("Default order for your journal timeline.", style = RoamTheme.typography.body, color = RoamTheme.colors.textSecondary)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(RoamTheme.spacing.sm), verticalArrangement = Arrangement.spacedBy(RoamTheme.spacing.sm)) {
+            com.example.roam.core.domain.usecase.SearchSort.entries.forEach { option ->
+                RoamTag(label = option.sortLabel(), selected = option == sort, onClick = { onSort(option) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun StorageAndBackupSection(uiState: SettingsUiState, viewModel: SettingsViewModel) {
+    Column(verticalArrangement = Arrangement.spacedBy(RoamTheme.spacing.md)) {
+        RoamSectionHeader("Storage and backup")
+        val stats = uiState.storage
+        if (stats != null) {
+            Column(verticalArrangement = Arrangement.spacedBy(RoamTheme.spacing.xs)) {
+                StatLine("Entries", stats.entries.toString())
+                StatLine("Collections", stats.collections.toString())
+                StatLine("Photographs", stats.attachments.toString())
+                StatLine("Media storage", formatBytes(stats.mediaBytes))
+            }
+        }
+        ExportSection(uiState.export, onExport = viewModel::exportJournal, onDismiss = viewModel::dismissExportStatus)
+        ImportSection(uiState.import, viewModel)
+    }
+}
+
+@Composable
+private fun StatLine(label: String, value: String) {
+    androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, style = RoamTheme.typography.body, color = RoamTheme.colors.textSecondary)
+        Text(value, style = RoamTheme.typography.body, color = RoamTheme.colors.textPrimary)
+    }
+}
+
+@Composable
+private fun AboutSection(uiState: SettingsUiState) {
+    Column(verticalArrangement = Arrangement.spacedBy(RoamTheme.spacing.sm)) {
+        RoamSectionHeader("About")
+        Text(uiState.appName, style = RoamTheme.typography.headline, color = RoamTheme.colors.textPrimary)
+        Text(uiState.tagline, style = RoamTheme.typography.body, color = RoamTheme.colors.textSecondary)
+        if (uiState.appVersion.isNotEmpty()) {
+            Text("Version ${uiState.appVersion}", style = RoamTheme.typography.caption, color = RoamTheme.colors.textSecondary)
+        }
+    }
+}
+
+private fun com.example.roam.core.domain.preferences.ThemePreference.themeLabel() = when (this) {
+    com.example.roam.core.domain.preferences.ThemePreference.System -> "System"
+    com.example.roam.core.domain.preferences.ThemePreference.Light -> "Light"
+    com.example.roam.core.domain.preferences.ThemePreference.Dark -> "Dark"
+}
+
+private fun com.example.roam.core.domain.usecase.SearchSort.sortLabel() = when (this) {
+    com.example.roam.core.domain.usecase.SearchSort.Recent -> "Recently created"
+    com.example.roam.core.domain.usecase.SearchSort.Oldest -> "Oldest first"
+    com.example.roam.core.domain.usecase.SearchSort.Updated -> "Recently updated"
+}
+
+/** A compact human size, e.g. "2.4 MB". */
+private fun formatBytes(bytes: Long): String {
+    if (bytes < 1024) return "$bytes B"
+    val units = listOf("KB", "MB", "GB")
+    var value = bytes.toDouble() / 1024
+    var unit = 0
+    while (value >= 1024 && unit < units.lastIndex) { value /= 1024; unit++ }
+    val rounded = (value * 10).toLong() / 10.0
+    return "$rounded ${units[unit]}"
 }
 
 private fun ImportError.message(): String = when (this) {

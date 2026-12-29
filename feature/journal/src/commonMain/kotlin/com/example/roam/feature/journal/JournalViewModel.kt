@@ -9,10 +9,13 @@ import com.example.roam.core.common.relativeDateLabel
 import com.example.roam.core.domain.model.JournalEntry
 import com.example.roam.core.domain.model.label
 import com.example.roam.core.domain.richtext.summaryText
+import com.example.roam.core.domain.preferences.PreferencesRepository
 import com.example.roam.core.domain.usecase.ObserveEntries
+import com.example.roam.core.domain.usecase.SearchSort
 import kotlin.time.Clock
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
@@ -38,18 +41,21 @@ data class EntrySummary(
  */
 class JournalViewModel(
     observeEntries: ObserveEntries,
+    preferences: PreferencesRepository,
     private val clock: Clock = Clock.System,
 ) : ViewModel() {
-    val uiState: StateFlow<LoadState<List<TimelineSection>>> = observeEntries()
-        .map(::toTimeline)
-        .asLoadState()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LoadState.Loading)
+    val uiState: StateFlow<LoadState<List<TimelineSection>>> =
+        combine(observeEntries(), preferences.preferences) { entries, prefs -> toTimeline(entries, prefs.journalSort) }
+            .asLoadState()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LoadState.Loading)
 
-    private fun toTimeline(entries: List<JournalEntry>): List<TimelineSection> {
+    private fun toTimeline(entries: List<JournalEntry>, sort: SearchSort): List<TimelineSection> {
         val today = localDateOf(clock.now().toEpochMilliseconds())
-        // Entries are already pinned-first then newest-first; group preserving that order. Within a
-        // day, a pinned entry therefore leads its date.
-        return entries
+        // Apply the user's default order; pinned entries still lead within each day.
+        val ordered = entries.sortedWith(
+            compareByDescending<JournalEntry> { it.isPinned }.thenComparator { a, b -> sort.compare(a, b) },
+        )
+        return ordered
             .groupBy { localDateOf(it.createdAt) }
             .map { (date, dayEntries) ->
                 TimelineSection(
@@ -58,7 +64,13 @@ class JournalViewModel(
                     entries = dayEntries.map { it.toSummary() },
                 )
             }
-            // groupBy keeps first-seen order; the newest day is seen first, so this is newest-first.
+    }
+
+    // Order days and entries by the chosen sort; the day grouping follows the leading entry's order.
+    private fun SearchSort.compare(a: JournalEntry, b: JournalEntry): Int = when (this) {
+        SearchSort.Recent -> b.createdAt.compareTo(a.createdAt)
+        SearchSort.Oldest -> a.createdAt.compareTo(b.createdAt)
+        SearchSort.Updated -> b.updatedAt.compareTo(a.updatedAt)
     }
 }
 

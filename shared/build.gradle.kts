@@ -35,7 +35,9 @@ kotlin {
             implementation(project(":platform:permissions"))
 
             implementation(libs.koin.core)
+            implementation(libs.koin.compose.viewmodel)
             implementation(libs.jetbrains.navigation.compose)
+            implementation(libs.jetbrains.lifecycle.runtime.compose)
         }
         getByName("desktopTest").dependencies {
             implementation(libs.kotlin.test)

@@ -41,6 +41,7 @@ class FakeFileStorage : FileStorage {
     }
 
     override fun absolutePath(relativePath: String): String = "/fake/$relativePath"
+        override suspend fun directorySize(relativeDirectory: String) = 0L
 
     fun paths(): Set<String> = files.value.keys
 }
@@ -83,6 +84,7 @@ class FakeAttachmentRepository : AttachmentRepository {
     override fun observeForEntry(entryId: String): Flow<List<Attachment>> =
         rows.map { all -> all.values.filter { it.entryId == entryId }.sortedBy { it.sortOrder } }
 
+    override suspend fun count() = rows.value.size
     override fun observeCovers(): Flow<Map<String, String>> = rows.map { all ->
         all.values.groupBy { it.entryId }.mapValues { (_, list) -> list.minBy { it.sortOrder }.localPath }
     }

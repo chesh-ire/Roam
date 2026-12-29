@@ -5,6 +5,7 @@ import com.example.roam.core.data.repository.SqlCollectionRepository
 import com.example.roam.core.data.repository.SqlJournalEntryRepository
 import com.example.roam.core.data.export.ZipJournalExporter
 import com.example.roam.core.data.export.ZipJournalImporter
+import com.example.roam.core.data.preferences.SettingsPreferencesRepository
 import com.example.roam.core.data.repository.SqlSearchHistoryRepository
 import com.example.roam.core.data.repository.SqlTagRepository
 import com.example.roam.core.domain.repository.AttachmentRepository
@@ -12,6 +13,7 @@ import com.example.roam.core.domain.repository.CollectionRepository
 import com.example.roam.core.domain.repository.JournalEntryRepository
 import com.example.roam.core.domain.export.JournalExporter
 import com.example.roam.core.domain.export.JournalImporter
+import com.example.roam.core.domain.preferences.PreferencesRepository
 import com.example.roam.core.domain.repository.SearchHistoryRepository
 import com.example.roam.core.domain.repository.TagRepository
 import kotlinx.coroutines.CoroutineDispatcher
@@ -40,4 +42,5 @@ val dataModule: Module = module {
     single<JournalImporter> {
         ZipJournalImporter(get(), get(), get(), get<CoroutineDispatcher>(DatabaseDispatcher))
     }
+    single<PreferencesRepository> { SettingsPreferencesRepository(get()) }
 }

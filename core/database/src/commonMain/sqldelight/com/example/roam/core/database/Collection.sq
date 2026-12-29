@@ -44,3 +44,6 @@ FROM collection JOIN attachment ON collection.cover_attachment_id = attachment.i
 
 selectAllIds:
 SELECT id FROM collection;
+
+countAll:
+SELECT COUNT(*) FROM collection;

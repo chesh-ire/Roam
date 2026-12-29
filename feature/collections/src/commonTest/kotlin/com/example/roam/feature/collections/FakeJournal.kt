@@ -41,6 +41,7 @@ class FakeJournal {
         override fun search(query: String) = observe { it.title?.contains(query, true) == true }
         override fun observeByTag(tagId: String) = observe { false }
         override fun searchFiltered(criteria: com.example.roam.core.domain.usecase.SearchCriteria) = observeAll()
+        override suspend fun count() = entryRows.value.values.count { it.deletedAt == null }
 
         private fun observe(p: (JournalEntry) -> Boolean): Flow<List<JournalEntry>> = entryRows.map { rows ->
             rows.values.filter { it.deletedAt == null && p(it) }
@@ -60,6 +61,7 @@ class FakeJournal {
         override fun observeEntryCounts() = entryRows.map { rows ->
             rows.values.filter { it.deletedAt == null && it.collectionId != null }.groupingBy { it.collectionId!! }.eachCount()
         }
+        override suspend fun count() = collectionRows.value.size
         override fun observeCovers() = collectionRows.map { rows ->
             rows.values.mapNotNull { c -> c.coverAttachmentId?.let { attachmentRows.value[it] }?.let { c.id to it.localPath } }.toMap()
         }
@@ -74,6 +76,7 @@ class FakeJournal {
         override suspend fun getForEntry(entryId: String) = attachmentRows.value.values.filter { it.entryId == entryId }.sortedBy { it.sortOrder }
         override fun observeForEntry(entryId: String) = attachmentRows.map { r -> r.values.filter { it.entryId == entryId } }
         override fun observeCovers() = attachmentRows.map { emptyMap<String, String>() }
+        override suspend fun count() = 0
     }
 
     val fileStorage = object : FileStorage {
@@ -83,6 +86,7 @@ class FakeJournal {
         override suspend fun delete(relativePath: String) = false
         override suspend fun importUnique(sourceUri: String, directory: String, extension: String) = "$directory/x.$extension"
         override fun absolutePath(relativePath: String) = "/fake/$relativePath"
+        override suspend fun directorySize(relativeDirectory: String) = 0L
     }
 
     val observeCollections = ObserveCollections(collections)

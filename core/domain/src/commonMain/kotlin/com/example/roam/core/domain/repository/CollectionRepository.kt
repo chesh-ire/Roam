@@ -21,4 +21,6 @@ interface CollectionRepository {
 
     /** The cover image path of each collection that has one, keyed by collection id. */
     fun observeCovers(): Flow<Map<String, String>>
+
+    suspend fun count(): Int
 }

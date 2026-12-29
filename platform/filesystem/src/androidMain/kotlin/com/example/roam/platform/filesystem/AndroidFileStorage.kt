@@ -42,6 +42,10 @@ internal class AndroidFileStorage(private val context: Context) : FileStorage {
 
     override fun absolutePath(relativePath: String): String = resolve(relativePath).absolutePath
 
+    override suspend fun directorySize(relativeDirectory: String): Long = withContext(Dispatchers.IO) {
+        resolve(relativeDirectory).walkTopDown().filter { it.isFile }.sumOf { it.length() }
+    }
+
     private fun resolve(relativePath: String) = File(root, relativePath)
 
     private fun openSource(sourceUri: String) = when {

@@ -59,6 +59,18 @@ internal class IosFileStorage : FileStorage {
 
     override fun absolutePath(relativePath: String): String = "$root/$relativePath"
 
+    override suspend fun directorySize(relativeDirectory: String): Long = withContext(Dispatchers.Default) {
+        val base = absolutePath(relativeDirectory)
+        val enumerator = fileManager.enumeratorAtPath(base) ?: return@withContext 0L
+        var total = 0L
+        while (true) {
+            val name = enumerator.nextObject() as? String ?: break
+            val attrs = fileManager.attributesOfItemAtPath("$base/$name", error = null) ?: continue
+            total += (attrs[platform.Foundation.NSFileSize] as? platform.Foundation.NSNumber)?.longLongValue ?: 0L
+        }
+        total
+    }
+
     private fun ensureParent(path: String) {
         val parent = path.substringBeforeLast('/', missingDelimiterValue = "")
         if (parent.isNotEmpty()) {

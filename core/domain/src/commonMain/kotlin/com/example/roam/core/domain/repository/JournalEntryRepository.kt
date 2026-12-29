@@ -43,4 +43,7 @@ interface JournalEntryRepository {
      * type, collection name and tag names; excludes deleted entries.
      */
     fun searchFiltered(criteria: com.example.roam.core.domain.usecase.SearchCriteria): Flow<List<JournalEntry>>
+
+    /** The number of live entries, counted in the database. */
+    suspend fun count(): Int
 }

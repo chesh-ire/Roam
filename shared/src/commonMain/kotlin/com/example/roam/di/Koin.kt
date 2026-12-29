@@ -1,6 +1,7 @@
 package com.example.roam.di
 
 import com.example.roam.core.data.di.dataModule
+import com.example.roam.core.data.preferences.observableSettingsModule
 import com.example.roam.core.database.databaseModule
 import com.example.roam.platform.filesystem.documentExporterModule
 import com.example.roam.platform.filesystem.fileStorageModule
@@ -21,6 +22,7 @@ import org.koin.dsl.KoinAppDeclaration
 internal val appModules: List<Module> = listOf(
     databaseModule,
     fileStorageModule,
+    observableSettingsModule,
     documentExporterModule,
     mediaModule,
     archivePickerModule,

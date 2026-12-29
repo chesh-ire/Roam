@@ -45,6 +45,7 @@ class FakeSearch {
         override fun observeByCollection(collectionId: String) = observeAll()
         override fun search(query: String) = observeAll()
         override fun observeByTag(tagId: String) = observeAll()
+        override suspend fun count() = entryRows.value.size
         override fun searchFiltered(criteria: SearchCriteria): Flow<List<JournalEntry>> {
             searchedFor.add(criteria)
             return entryRows.map { rows ->
@@ -63,6 +64,7 @@ class FakeSearch {
         override suspend fun getForEntry(entryId: String) = emptyList<Attachment>()
         override fun observeForEntry(entryId: String) = MutableStateFlow(emptyList<Attachment>())
         override fun observeCovers() = MutableStateFlow(emptyMap<String, String>())
+        override suspend fun count() = 0
     }
 
     private val collections = object : CollectionRepository {
@@ -73,6 +75,7 @@ class FakeSearch {
         override fun observeAll() = collectionRows
         override fun observeEntryCounts() = MutableStateFlow(emptyMap<String, Int>())
         override fun observeCovers() = MutableStateFlow(emptyMap<String, String>())
+        override suspend fun count() = 0
     }
 
     private val tags = object : TagRepository {
@@ -99,6 +102,7 @@ class FakeSearch {
         override suspend fun delete(relativePath: String) = false
         override suspend fun importUnique(sourceUri: String, directory: String, extension: String) = ""
         override fun absolutePath(relativePath: String) = "/fake/$relativePath"
+        override suspend fun directorySize(relativeDirectory: String) = 0L
     }
 
     fun viewModel() = SearchViewModel(

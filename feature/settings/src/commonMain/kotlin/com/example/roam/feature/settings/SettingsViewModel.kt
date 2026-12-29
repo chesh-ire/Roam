@@ -7,7 +7,15 @@ import com.example.roam.core.domain.export.ImportConflictPolicy
 import com.example.roam.core.domain.export.ImportInspection
 import com.example.roam.core.domain.export.ImportPreview
 import com.example.roam.core.domain.export.ImportResult
+import com.example.roam.core.common.AppInfo
+import com.example.roam.core.domain.preferences.AppPreferences
+import com.example.roam.core.domain.preferences.PreferencesRepository
+import com.example.roam.core.domain.preferences.ThemePreference
+import com.example.roam.core.domain.repository.AttachmentRepository
+import com.example.roam.core.domain.repository.CollectionRepository
+import com.example.roam.core.domain.repository.JournalEntryRepository
 import com.example.roam.core.domain.usecase.ExportJournal
+import com.example.roam.core.domain.usecase.SearchSort
 import com.example.roam.core.domain.usecase.ImportJournal
 import com.example.roam.core.domain.usecase.InspectImport
 import com.example.roam.platform.filesystem.DocumentExporter
@@ -18,6 +26,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -49,7 +61,20 @@ sealed interface ImportState {
     data object Failed : ImportState
 }
 
+/** Local-data figures shown in Settings. [mediaBytes] is the size of Roam's stored photographs. */
+data class StorageStats(
+    val entries: Int,
+    val collections: Int,
+    val attachments: Int,
+    val mediaBytes: Long,
+)
+
 data class SettingsUiState(
+    val preferences: AppPreferences = AppPreferences(),
+    val storage: StorageStats? = null,
+    val appName: String = "Roam",
+    val tagline: String = "A field journal for the curious.",
+    val appVersion: String = "",
     val export: ExportState = ExportState.Idle,
     val import: ImportState = ImportState.Idle,
 )
@@ -58,20 +83,62 @@ private const val ARCHIVE_NAME = "Roam-Export.zip"
 private const val ZIP_MIME = "application/zip"
 
 class SettingsViewModel(
+    private val preferences: PreferencesRepository,
     private val exportJournal: ExportJournal,
     private val inspectImport: InspectImport,
     private val importJournal: ImportJournal,
     private val archivePicker: ArchivePicker,
     private val documentExporter: DocumentExporter,
     private val fileStorage: FileStorage,
+    private val entries: JournalEntryRepository,
+    private val collections: CollectionRepository,
+    private val attachments: AttachmentRepository,
+    appInfo: AppInfo,
 ) : ViewModel() {
-    private val _uiState = MutableStateFlow(SettingsUiState())
-    val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
+    private val transient = MutableStateFlow(TransientState())
+    private val storage = MutableStateFlow<StorageStats?>(null)
+
+    private data class TransientState(
+        val appVersion: String = "",
+        val export: ExportState = ExportState.Idle,
+        val import: ImportState = ImportState.Idle,
+    )
+
+    val uiState: StateFlow<SettingsUiState> =
+        combine(preferences.preferences, storage, transient) { prefs, stats, transient ->
+            SettingsUiState(
+                preferences = prefs, storage = stats, appVersion = transient.appVersion,
+                export = transient.export, import = transient.import,
+            )
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, SettingsUiState())
+
+    init {
+        transient.update { it.copy(appVersion = appInfo.version) }
+        refreshStorage()
+    }
+
+    fun setTheme(theme: ThemePreference) = preferences.setTheme(theme)
+
+    fun setJournalSort(sort: SearchSort) = preferences.setJournalSort(sort)
+
+    private fun refreshStorage() {
+        viewModelScope.launch {
+            val stats = runCatchingOrNull {
+                StorageStats(
+                    entries = entries.count(),
+                    collections = collections.count(),
+                    attachments = attachments.count(),
+                    mediaBytes = fileStorage.directorySize("media"),
+                )
+            }
+            storage.value = stats
+        }
+    }
 
     // --- Export ---
 
     fun exportJournal() {
-        if (_uiState.value.export == ExportState.Working) return
+        if (transient.value.export == ExportState.Working) return
         setExport(ExportState.Working)
         viewModelScope.launch {
             val result = runCatchingOrNull { exportJournal.invoke() } ?: run { setExport(ExportState.Failed); return@launch }
@@ -98,7 +165,7 @@ class SettingsViewModel(
 
     /** Picks an archive and validates it, landing on a preview or an error. */
     fun chooseArchive() {
-        if (_uiState.value.import == ImportState.Preparing || _uiState.value.import == ImportState.Restoring) return
+        if (transient.value.import == ImportState.Preparing || transient.value.import == ImportState.Restoring) return
         setImport(ImportState.Preparing)
         viewModelScope.launch {
             val path = runCatchingOrNull { archivePicker.pickArchive() }
@@ -116,16 +183,17 @@ class SettingsViewModel(
     }
 
     fun setImportPolicy(policy: ImportConflictPolicy) {
-        val preview = _uiState.value.import as? ImportState.Preview ?: return
+        val preview = transient.value.import as? ImportState.Preview ?: return
         setImport(preview.copy(policy = policy))
     }
 
     fun confirmImport() {
-        val preview = _uiState.value.import as? ImportState.Preview ?: return
+        val preview = transient.value.import as? ImportState.Preview ?: return
         setImport(ImportState.Restoring)
         viewModelScope.launch {
             val result = runCatchingOrNull { importJournal(preview.archivePath, preview.policy) }
             setImport(if (result == null) ImportState.Failed else ImportState.Done(result))
+            if (result != null) refreshStorage()
         }
     }
 
@@ -139,6 +207,6 @@ class SettingsViewModel(
         null
     }
 
-    private fun setExport(state: ExportState) = _uiState.update { it.copy(export = state) }
-    private fun setImport(state: ImportState) = _uiState.update { it.copy(import = state) }
+    private fun setExport(state: ExportState) = transient.update { it.copy(export = state) }
+    private fun setImport(state: ImportState) = transient.update { it.copy(import = state) }
 }

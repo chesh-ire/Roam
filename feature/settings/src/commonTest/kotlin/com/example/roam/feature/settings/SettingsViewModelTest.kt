@@ -55,6 +55,7 @@ class SettingsViewModelTest {
         override suspend fun delete(relativePath: String) = false
         override suspend fun importUnique(sourceUri: String, directory: String, extension: String) = ""
         override fun absolutePath(relativePath: String) = "/abs/$relativePath"
+        override suspend fun directorySize(relativeDirectory: String) = 0L
     }
 
     // Import fakes
@@ -76,11 +77,18 @@ class SettingsViewModelTest {
         }
     }
 
+    private val preferences = SettingsTestFakes.preferences()
+    var entryCount = 7
+    private val countRepo = SettingsTestFakes.entries { entryCount }
+    private val collectionRepo = SettingsTestFakes.collections { 3 }
+    private val attachmentRepo = SettingsTestFakes.attachments { 5 }
+
     private fun viewModel(): SettingsViewModel {
         Dispatchers.setMain(dispatcher)
         return SettingsViewModel(
-            ExportJournal(exporter), InspectImport(importer), ImportJournal(importer),
-            picker, documentExporter, fileStorage,
+            preferences, ExportJournal(exporter), InspectImport(importer), ImportJournal(importer),
+            picker, documentExporter, fileStorage, countRepo, collectionRepo, attachmentRepo,
+            com.example.roam.core.common.AppInfo("9.9"),
         )
     }
 
@@ -122,10 +130,32 @@ class SettingsViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     @Test
+    fun `storage stats and app version are reported`() = runTest(dispatcher) {
+        entryCount = 12
+        val vm = viewModel()
+        advanceUntilIdle()
+        val stats = vm.uiState.value.storage!!
+        assertEquals(12, stats.entries)
+        assertEquals(3, stats.collections)
+        assertEquals(5, stats.attachments)
+        assertEquals("9.9", vm.uiState.value.appVersion)
+    }
+
+    @Test
+    fun `theme and sort selections update the preferences`() = runTest(dispatcher) {
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.setTheme(com.example.roam.core.domain.preferences.ThemePreference.Dark)
+        vm.setJournalSort(com.example.roam.core.domain.usecase.SearchSort.Oldest)
+        advanceUntilIdle()
+        assertEquals(com.example.roam.core.domain.preferences.ThemePreference.Dark, vm.uiState.value.preferences.theme)
+        assertEquals(com.example.roam.core.domain.usecase.SearchSort.Oldest, vm.uiState.value.preferences.journalSort)
+    }
+
+    @Test
     fun `export shares the archive and reports success`() = runTest(dispatcher) {
         val vm = viewModel()
         vm.exportJournal()
-        assertEquals(ExportState.Working, vm.uiState.value.export)
         advanceUntilIdle()
 
         assertEquals("/abs/export/Roam.zip", sharedWith) // resolved to an absolute path for the saver

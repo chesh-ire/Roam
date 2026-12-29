@@ -106,3 +106,6 @@ ORDER BY
 -- Every entry id, including soft-deleted, for import conflict detection.
 selectAllIds:
 SELECT id FROM journal_entry;
+
+countLive:
+SELECT COUNT(*) FROM journal_entry WHERE deleted_at IS NULL;

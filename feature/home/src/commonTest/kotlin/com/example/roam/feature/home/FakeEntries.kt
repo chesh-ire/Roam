@@ -41,6 +41,7 @@ class FakeEntries {
         override fun search(query: String) = observeAll()
         override fun observeByTag(tagId: String) = observeAll()
         override fun searchFiltered(criteria: com.example.roam.core.domain.usecase.SearchCriteria) = observeAll()
+        override suspend fun count() = 0
 
     }
 
@@ -56,6 +57,7 @@ class FakeEntries {
         override suspend fun getForEntry(entryId: String) = emptyList<com.example.roam.core.domain.model.Attachment>()
         override fun observeForEntry(entryId: String) = MutableStateFlow(emptyList<com.example.roam.core.domain.model.Attachment>())
         override fun observeCovers() = MutableStateFlow(emptyMap<String, String>())
+        override suspend fun count() = 0
     }
     val fileStorage = object : com.example.roam.platform.filesystem.FileStorage {
         override suspend fun write(relativePath: String, bytes: ByteArray) = Unit
@@ -64,6 +66,7 @@ class FakeEntries {
         override suspend fun delete(relativePath: String) = false
         override suspend fun importUnique(sourceUri: String, directory: String, extension: String) = "$directory/x.$extension"
         override fun absolutePath(relativePath: String) = "/fake/$relativePath"
+        override suspend fun directorySize(relativeDirectory: String) = 0L
     }
 
     fun put(

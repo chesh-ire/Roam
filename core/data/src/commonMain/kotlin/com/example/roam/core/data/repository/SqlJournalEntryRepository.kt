@@ -71,6 +71,8 @@ internal class SqlJournalEntryRepository(
     override fun observeByTag(tagId: String): Flow<List<JournalEntry>> =
         queries.selectByTag(tagId).observeList(context) { it.toDomain() }
 
+    override suspend fun count(): Int = withContext(context) { queries.countLive().executeAsOne().toInt() }
+
     override fun searchFiltered(criteria: SearchCriteria): Flow<List<JournalEntry>> {
         // The query is lowercased and its whitespace collapsed so substring matching lines up with
         // the stored search_text; multi-valued filters become pipe-delimited strings.

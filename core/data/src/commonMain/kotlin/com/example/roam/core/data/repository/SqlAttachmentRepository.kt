@@ -67,4 +67,6 @@ internal class SqlAttachmentRepository(
 
     override fun observeCovers(): Flow<Map<String, String>> =
         queries.selectCovers().observeList(context) { it.entry_id to it.local_path }.map { it.toMap() }
+
+    override suspend fun count(): Int = withContext(context) { queries.countAll().executeAsOne().toInt() }
 }

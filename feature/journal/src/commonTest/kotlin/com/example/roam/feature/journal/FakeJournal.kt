@@ -71,6 +71,7 @@ class FakeJournal {
 
         override fun observeByTag(tagId: String) = entries.map { timeline(emptyList()) }
         override fun searchFiltered(criteria: com.example.roam.core.domain.usecase.SearchCriteria) = entries.map { timeline(emptyList()) }
+        override suspend fun count() = 0
 
 
         private fun timeline(values: Iterable<JournalEntry>) = values.filter { it.deletedAt == null }
@@ -87,6 +88,7 @@ class FakeJournal {
             rows.values.filter { it.deletedAt == null && it.collectionId != null }.groupingBy { it.collectionId!! }.eachCount()
         }
         override fun observeCovers() = MutableStateFlow(emptyMap<String, String>())
+        override suspend fun count() = 0
     }
 
     val attachmentRepository = object : AttachmentRepository {
@@ -99,6 +101,7 @@ class FakeJournal {
         override fun observeForEntry(entryId: String) = MutableStateFlow(emptyList<com.example.roam.core.domain.model.Attachment>())
 
         override fun observeCovers() = MutableStateFlow(emptyMap<String, String>())
+        override suspend fun count() = 0
     }
 
     private val tagRows = MutableStateFlow(emptyMap<String, Tag>())

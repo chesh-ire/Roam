@@ -38,3 +38,6 @@ SELECT entry_id, local_path, MIN(sort_order) FROM attachment GROUP BY entry_id;
 
 selectAllIds:
 SELECT id FROM attachment;
+
+countAll:
+SELECT COUNT(*) FROM attachment;
