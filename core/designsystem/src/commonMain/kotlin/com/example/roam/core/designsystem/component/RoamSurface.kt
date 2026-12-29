@@ -43,7 +43,7 @@ fun RoamSurface(
     ) {
         Box(
             modifier = Modifier
-                .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+                .then(if (onClick != null) Modifier.pointerCursor().clickable(role = Role.Button, onClick = onClick) else Modifier)
                 .padding(contentPadding),
             content = content,
         )

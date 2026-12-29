@@ -194,8 +194,12 @@ internal fun EntryEditor(
             )
         }
         if (uiState.isBodyEditable) {
-            RoamDivider()
-            RichTextToolbar(body, onBodyChange, Modifier.padding(spacing.xs))
+            // Keep the formatting controls aligned with the capped editing column rather than
+            // letting them span a wide desktop window.
+            Column(Modifier.widthIn(max = PageWidth).fillMaxWidth()) {
+                RoamDivider()
+                RichTextToolbar(body, onBodyChange, Modifier.padding(spacing.xs))
+            }
         }
     }
 }

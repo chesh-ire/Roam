@@ -2,6 +2,7 @@ package com.example.roam.navigation
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -32,6 +33,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,18 +43,25 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.example.roam.core.designsystem.component.hoverFocusHighlight
+import com.example.roam.core.designsystem.component.pointerCursor
+import com.example.roam.core.designsystem.theme.LocalWindowSizeClass
 import com.example.roam.core.designsystem.theme.RoamTheme
+import com.example.roam.core.designsystem.theme.WindowSizeClass
 
-private val SidebarMinWindowWidth = 720.dp
-private val SidebarWidth = 200.dp
+private val SidebarWidth = 220.dp
+private val RailWidth = 88.dp
 private val MinTouchTarget = 48.dp
 private val MarkerThickness = 2.dp
 
 /**
- * Navigation chrome around [content]: a bottom bar in narrow windows, a left sidebar in wide ones.
- * The choice depends on window width alone, so every platform shares it. Stateless: it knows
- * nothing about the navigation controller.
+ * Navigation chrome around [content], chosen by window width so every platform shares it:
+ * a bottom bar when [WindowSizeClass.Compact], a slim navigation rail when [WindowSizeClass.Medium],
+ * and a full sidebar when [WindowSizeClass.Expanded]. Stateless: it knows nothing about the
+ * navigation controller. It also publishes the window size class to the content so screens can
+ * adapt their own layout from the same measurement.
  */
 @Composable
 internal fun RoamScaffold(
@@ -66,29 +76,39 @@ internal fun RoamScaffold(
 ) {
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         BoxWithConstraints {
-            val showSidebar = maxWidth >= SidebarMinWindowWidth
-            val showTopBar = canGoBack || !showSidebar
-            val showBottomBar = !showSidebar && !canGoBack
+            val sizeClass = WindowSizeClass.fromWidth(maxWidth)
+            val compact = sizeClass == WindowSizeClass.Compact
+            val expanded = sizeClass == WindowSizeClass.Expanded
+            val showSideNav = !compact
+            // The side nav carries Settings, so only a back action needs the top bar outside compact.
+            val showTopBar = canGoBack || compact
+            val showBottomBar = compact && !canGoBack
 
-            // [content] keeps one call site so resizing across the breakpoint does not recreate it.
-            Row(Modifier.fillMaxSize()) {
-                if (showSidebar) {
-                    Sidebar(selectedPrimary, isSettingsSelected, onSelectPrimary, onOpenSettings, onCapture)
-                    VerticalDivider()
-                }
-                Column(Modifier.weight(1f).fillMaxHeight()) {
-                    if (showTopBar) {
-                        TopBar(canGoBack = canGoBack, onBack = onBack, onOpenSettings = onOpenSettings)
+            // [content] keeps one call site so resizing across a breakpoint does not recreate it.
+            CompositionLocalProvider(LocalWindowSizeClass provides sizeClass) {
+                Row(Modifier.fillMaxSize()) {
+                    if (showSideNav) {
+                        if (expanded) {
+                            Sidebar(selectedPrimary, isSettingsSelected, onSelectPrimary, onOpenSettings, onCapture)
+                        } else {
+                            NavigationRail(selectedPrimary, isSettingsSelected, onSelectPrimary, onOpenSettings, onCapture)
+                        }
+                        VerticalDivider()
                     }
-                    // Insets the bars already pad for; screens must not apply them again.
-                    var consumed = WindowInsets(0, 0, 0, 0)
-                    val insets = WindowInsets.safeDrawing
-                    if (showTopBar) consumed = consumed.union(insets.only(WindowInsetsSides.Top))
-                    if (showBottomBar) consumed = consumed.union(insets.only(WindowInsetsSides.Bottom))
-                    if (showSidebar) consumed = consumed.union(insets.only(WindowInsetsSides.Start))
-                    content(Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(consumed))
-                    if (showBottomBar) {
-                        BottomBar(selectedPrimary, onSelectPrimary, onCapture)
+                    Column(Modifier.weight(1f).fillMaxHeight()) {
+                        if (showTopBar) {
+                            TopBar(canGoBack = canGoBack, onBack = onBack, onOpenSettings = onOpenSettings)
+                        }
+                        // Insets the bars already pad for; screens must not apply them again.
+                        var consumed = WindowInsets(0, 0, 0, 0)
+                        val insets = WindowInsets.safeDrawing
+                        if (showTopBar) consumed = consumed.union(insets.only(WindowInsetsSides.Top))
+                        if (showBottomBar) consumed = consumed.union(insets.only(WindowInsetsSides.Bottom))
+                        if (showSideNav) consumed = consumed.union(insets.only(WindowInsetsSides.Start))
+                        content(Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(consumed))
+                        if (showBottomBar) {
+                            BottomBar(selectedPrimary, onSelectPrimary, onCapture)
+                        }
                     }
                 }
             }
@@ -133,7 +153,7 @@ private fun BottomBar(
             val middle = PrimaryDestination.entries.size / 2
             PrimaryDestination.entries.forEachIndexed { index, destination ->
                 if (index == middle) CaptureButton(onCapture)
-                BottomBarItem(
+                CompactNavItem(
                     label = destination.label,
                     selected = destination == selected,
                     onClick = { onSelect(destination) },
@@ -144,16 +164,71 @@ private fun BottomBar(
     }
 }
 
+/** The slim rail shown on medium windows: compact, centered items with the same hierarchy. */
 @Composable
-private fun BottomBarItem(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
+private fun NavigationRail(
+    selected: PrimaryDestination?,
+    isSettingsSelected: Boolean,
+    onSelect: (PrimaryDestination) -> Unit,
+    onOpenSettings: () -> Unit,
+    onCapture: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxHeight()
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical))
+            .width(RailWidth)
+            .verticalScroll(rememberScrollState())
+            .padding(vertical = RoamTheme.spacing.md)
+            .selectableGroup(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(RoamTheme.spacing.xs),
+    ) {
+        PrimaryDestination.entries.forEach { destination ->
+            CompactNavItem(
+                label = destination.label,
+                selected = destination == selected,
+                onClick = { onSelect(destination) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        CompactNavItem(
+            label = "Settings",
+            selected = isSettingsSelected,
+            onClick = onOpenSettings,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Box(Modifier.padding(top = RoamTheme.spacing.sm)) { CaptureButton(onCapture) }
+    }
+}
+
+/** A centered, stacked item used by both the bottom bar and the rail. */
+@Composable
+private fun CompactNavItem(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    val interactionSource = remember { MutableInteractionSource() }
     Column(
         modifier = modifier
             .heightIn(min = MinTouchTarget)
-            .selectable(selected = selected, role = Role.Tab, onClick = onClick),
+            .pointerCursor()
+            .hoverFocusHighlight(interactionSource, shape = RoamTheme.shapes.sm)
+            .selectable(
+                selected = selected,
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Tab,
+                onClick = onClick,
+            )
+            .padding(vertical = RoamTheme.spacing.xs),
         verticalArrangement = Arrangement.spacedBy(RoamTheme.spacing.xs, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(text = label, style = MaterialTheme.typography.labelMedium, color = itemColor(selected), maxLines = 1)
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = itemColor(selected),
+            maxLines = 1,
+            textAlign = TextAlign.Center,
+        )
         SelectionMarker(selected, Modifier.size(width = RoamTheme.spacing.md, height = MarkerThickness))
     }
 }
@@ -165,6 +240,7 @@ private fun CaptureButton(onClick: () -> Unit) {
             .padding(horizontal = RoamTheme.spacing.sm)
             .size(MinTouchTarget)
             .clip(CircleShape)
+            .pointerCursor()
             .background(MaterialTheme.colorScheme.secondary)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = "Capture" },
@@ -179,7 +255,7 @@ private fun CaptureButton(onClick: () -> Unit) {
     }
 }
 
-/** Structural sidebar only; its visual design belongs to a later step. */
+/** The full sidebar shown on expanded windows: the primary destinations, Settings, then capture. */
 @Composable
 private fun Sidebar(
     selected: PrimaryDestination?,
@@ -194,24 +270,34 @@ private fun Sidebar(
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical))
             .width(SidebarWidth)
             .verticalScroll(rememberScrollState())
-            .padding(vertical = RoamTheme.spacing.md)
+            .padding(vertical = RoamTheme.spacing.md, horizontal = RoamTheme.spacing.sm)
             .selectableGroup(),
+        verticalArrangement = Arrangement.spacedBy(RoamTheme.spacing.xs),
     ) {
         PrimaryDestination.entries.forEach { destination ->
             SidebarItem(destination.label, destination == selected) { onSelect(destination) }
         }
         SidebarItem("Settings", isSettingsSelected, onOpenSettings)
-        Box(Modifier.padding(RoamTheme.spacing.md)) { CaptureButton(onCapture) }
+        Box(Modifier.padding(start = RoamTheme.spacing.sm, top = RoamTheme.spacing.md)) { CaptureButton(onCapture) }
     }
 }
 
 @Composable
 private fun SidebarItem(label: String, selected: Boolean, onClick: () -> Unit) {
+    val interactionSource = remember { MutableInteractionSource() }
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = MinTouchTarget)
-            .selectable(selected = selected, role = Role.Tab, onClick = onClick)
+            .pointerCursor()
+            .hoverFocusHighlight(interactionSource, shape = RoamTheme.shapes.md)
+            .selectable(
+                selected = selected,
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Tab,
+                onClick = onClick,
+            )
             .padding(horizontal = RoamTheme.spacing.md),
         horizontalArrangement = Arrangement.spacedBy(RoamTheme.spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
@@ -226,6 +312,7 @@ private fun TextAction(label: String, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .heightIn(min = MinTouchTarget)
+            .pointerCursor()
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = RoamTheme.spacing.md),
         contentAlignment = Alignment.Center,

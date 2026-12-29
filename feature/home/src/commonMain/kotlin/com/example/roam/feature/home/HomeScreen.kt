@@ -2,6 +2,7 @@ package com.example.roam.feature.home
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,10 +26,13 @@ import com.example.roam.core.designsystem.component.RoamButton
 import com.example.roam.core.designsystem.component.RoamEmptyState
 import com.example.roam.core.designsystem.component.RoamEntryItem
 import com.example.roam.core.designsystem.component.RoamSectionHeader
+import com.example.roam.core.designsystem.theme.LocalWindowSizeClass
 import com.example.roam.core.designsystem.theme.RoamTheme
+import com.example.roam.core.designsystem.theme.feedColumns
 
-// Keeps running text off the full width of a desktop window.
+// Keeps running text off the full width of a desktop window; widens on desktop to carry two columns.
 private val ReadableWidth = 640.dp
+private val WideWidth = 920.dp
 
 @Composable
 fun HomeScreen(
@@ -64,11 +68,13 @@ private fun HomeContent(
     modifier: Modifier,
 ) {
     val spacing = RoamTheme.spacing
+    val columns = LocalWindowSizeClass.current.feedColumns
+    val maxWidth = if (columns > 1) WideWidth else ReadableWidth
     Column(modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), horizontalAlignment = Alignment.CenterHorizontally) {
         Column(
             modifier = Modifier
                 .verticalScroll(rememberScrollState())
-                .widthIn(max = ReadableWidth)
+                .widthIn(max = maxWidth)
                 .fillMaxWidth()
                 .padding(horizontal = spacing.lg, vertical = spacing.xl),
             verticalArrangement = Arrangement.spacedBy(spacing.xl),
@@ -79,14 +85,45 @@ private fun HomeContent(
             } else {
                 if (feed.pinned.isNotEmpty()) {
                     Section("Pinned") {
-                        feed.pinned.forEach { entry -> Entry(entry, prominent = true, onOpenEntry = onOpenEntry) }
+                        EntryColumns(feed.pinned, columns, prominent = true, onOpenEntry = onOpenEntry)
                     }
                 }
                 if (feed.recent.isNotEmpty()) {
                     Section("Recent") {
-                        feed.recent.forEach { entry -> Entry(entry, prominent = false, onOpenEntry = onOpenEntry) }
+                        EntryColumns(feed.recent, columns, prominent = false, onOpenEntry = onOpenEntry)
                     }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * Lays entries in [columns] columns. One column reads as a single feed; on wide windows a second
+ * column fills the extra space, filling left-to-right so reading order follows the list.
+ */
+@Composable
+private fun EntryColumns(
+    entries: List<HomeEntry>,
+    columns: Int,
+    prominent: Boolean,
+    onOpenEntry: (String) -> Unit,
+) {
+    val spacing = RoamTheme.spacing
+    if (columns <= 1) {
+        entries.forEach { entry -> Entry(entry, prominent = prominent, onOpenEntry = onOpenEntry) }
+        return
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+        entries.chunked(columns).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(spacing.lg)) {
+                row.forEach { entry ->
+                    Column(Modifier.weight(1f)) {
+                        Entry(entry, prominent = prominent, onOpenEntry = onOpenEntry)
+                    }
+                }
+                // Keep a trailing cell empty so a lone last item stays column-aligned.
+                repeat(columns - row.size) { Column(Modifier.weight(1f)) {} }
             }
         }
     }

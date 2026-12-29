@@ -40,7 +40,7 @@ fun RoamTag(
     Row(
         modifier = modifier
             .clip(shape)
-            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.pointerCursor().clickable(role = Role.Button, onClick = onClick) else Modifier)
             .border(BorderStroke(RoamTheme.borders.hairline, outline), shape)
             .then(if (selected) Modifier.clip(shape) else Modifier)
             .background(background, shape)

@@ -98,6 +98,36 @@ class RoamNavigationTest {
     }
 
     @Test
+    fun `medium window shows a rail that reaches every destination including settings`() = runApp(Medium) {
+        assertOn(HOME)
+        tap("Journal")
+        assertOn(JOURNAL)
+        onNode(hasText("Journal") and hasClickAction()).assertIsSelected()
+        // Settings lives in the rail at this width, not behind a top-bar action.
+        tap("Settings")
+        assertOn(SETTINGS)
+        tap("Back")
+        assertOn(JOURNAL)
+    }
+
+    @Test
+    fun `resizing across all three tiers keeps the back stack`() = runApp {
+        tap("Journal")
+        tap("Settings")
+        windowWidth = Medium
+        waitForIdle()
+        assertOn(SETTINGS)
+        windowWidth = Wide
+        waitForIdle()
+        assertOn(SETTINGS)
+        windowWidth = Compact
+        waitForIdle()
+        assertOn(SETTINGS)
+        tap("Back")
+        assertOn(JOURNAL)
+    }
+
+    @Test
     fun `resizing between bottom bar and sidebar keeps the back stack`() = runApp {
         tap("Journal")
         tap("Settings")
@@ -137,6 +167,7 @@ class RoamNavigationTest {
 
     private companion object {
         val Compact = 400.dp
+        val Medium = 700.dp
         val Wide = 1000.dp
 
         // Placeholder messages, each unique to its screen.

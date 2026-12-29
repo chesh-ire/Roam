@@ -21,7 +21,7 @@ fun RoamListItem(
     supportingText: String? = null,
     caption: String? = null,
 ) {
-    Column(modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick)) {
+    Column(modifier.fillMaxWidth().pointerCursor().clickable(role = Role.Button, onClick = onClick)) {
         Column(
             modifier = Modifier.padding(vertical = RoamTheme.spacing.md),
             verticalArrangement = Arrangement.spacedBy(RoamTheme.spacing.xs),

@@ -55,7 +55,10 @@ fun RoamButton(
 
     Surface(
         onClick = onClick,
-        modifier = modifier.heightIn(min = MinTouchTarget).semantics { role = Role.Button },
+        modifier = modifier
+            .heightIn(min = MinTouchTarget)
+            .then(if (enabled) Modifier.pointerCursor() else Modifier)
+            .semantics { role = Role.Button },
         enabled = enabled,
         shape = RoamTheme.shapes.sm,
         color = colors.container,

@@ -13,8 +13,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -25,18 +27,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.roam.core.common.LoadState
 import com.example.roam.core.designsystem.component.RoamButton
 import com.example.roam.core.designsystem.component.RoamButtonStyle
-import com.example.roam.core.designsystem.component.RoamDivider
 import com.example.roam.core.designsystem.component.RoamEmptyState
 import com.example.roam.core.designsystem.component.RoamImage
+import com.example.roam.core.designsystem.theme.CollectionCellMinWidth
+import com.example.roam.core.designsystem.theme.LocalWindowSizeClass
+import com.example.roam.core.designsystem.theme.WindowSizeClass
 import com.example.roam.core.designsystem.theme.RoamTheme
 import org.koin.compose.viewmodel.koinViewModel
 
+// One comfortable column on phones and half-screen windows; a wider track on desktop lets the
+// grid fit a second card rather than stretching one across the whole display.
 private val ReadableWidth = 720.dp
+private val WideWidth = 1080.dp
 
 @Composable
 fun CollectionsScreen(
@@ -81,12 +89,17 @@ private fun CollectionList(
     onCreate: () -> Unit,
 ) {
     val spacing = RoamTheme.spacing
-    LazyColumn(
-        modifier = Modifier.widthIn(max = ReadableWidth).fillMaxWidth(),
+    // A grid whose column count follows the available width: one card on phones, more as the
+    // window grows. The header and empty state span the full row.
+    val maxWidth: Dp = if (LocalWindowSizeClass.current == WindowSizeClass.Expanded) WideWidth else ReadableWidth
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(minSize = CollectionCellMinWidth),
+        modifier = Modifier.widthIn(max = maxWidth).fillMaxWidth(),
         contentPadding = PaddingValues(horizontal = spacing.lg, vertical = spacing.md),
+        horizontalArrangement = Arrangement.spacedBy(spacing.lg),
         verticalArrangement = Arrangement.spacedBy(spacing.lg),
     ) {
-        item("header") {
+        item(key = "header", span = { GridItemSpan(maxLineSpan) }) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = "Collections",
@@ -99,7 +112,7 @@ private fun CollectionList(
             }
         }
         if (collections.isEmpty()) {
-            item("empty") {
+            item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
                 RoamEmptyState(
                     title = "Chapters of your journal",
                     message = "Gather entries into trips, themes or seasons. Make your first collection whenever you like.",
@@ -118,10 +131,11 @@ private fun CollectionList(
 private fun CollectionCardItem(collection: CollectionCard, onClick: () -> Unit) {
     val spacing = RoamTheme.spacing
     Column(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth().clip(RoamTheme.shapes.md).clickable(onClick = onClick),
         verticalArrangement = Arrangement.spacedBy(spacing.sm),
     ) {
-        // Image-led: a wide cover sits above the title when the collection has one.
+        // Image-led: a wide cover sits above the title when the collection has one. The 16:9 ratio
+        // is fixed so cards keep the same proportions however many columns the grid lays out.
         if (collection.coverPath != null) {
             RoamImage(
                 path = collection.coverPath,
@@ -144,6 +158,5 @@ private fun CollectionCardItem(collection: CollectionCard, onClick: () -> Unit) 
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        RoamDivider()
     }
 }

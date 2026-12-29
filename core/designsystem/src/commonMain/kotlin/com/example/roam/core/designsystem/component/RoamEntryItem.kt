@@ -43,7 +43,7 @@ fun RoamEntryItem(
     showDivider: Boolean = true,
     imagePath: String? = null,
 ) {
-    Column(modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick)) {
+    Column(modifier.fillMaxWidth().pointerCursor().clickable(role = Role.Button, onClick = onClick)) {
         Row(
             modifier = Modifier.padding(vertical = RoamTheme.spacing.md),
             horizontalArrangement = Arrangement.spacedBy(RoamTheme.spacing.md),

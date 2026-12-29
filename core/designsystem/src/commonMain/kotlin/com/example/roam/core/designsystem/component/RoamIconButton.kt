@@ -30,7 +30,10 @@ fun RoamIconButton(
     val colors = buttonColors(style, enabled)
     Surface(
         onClick = onClick,
-        modifier = modifier.size(MinTouchTarget).semantics { role = Role.Button },
+        modifier = modifier
+            .size(MinTouchTarget)
+            .then(if (enabled) Modifier.pointerCursor() else Modifier)
+            .semantics { role = Role.Button },
         enabled = enabled,
         shape = shape,
         color = colors.container,
