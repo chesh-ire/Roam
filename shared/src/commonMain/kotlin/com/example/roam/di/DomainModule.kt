@@ -20,6 +20,8 @@ import com.example.roam.core.domain.usecase.UpdateCollection
 import com.example.roam.core.domain.usecase.ClearSearchHistory
 import com.example.roam.core.domain.usecase.CreateEntry
 import com.example.roam.core.domain.usecase.ExportJournal
+import com.example.roam.core.domain.usecase.ImportJournal
+import com.example.roam.core.domain.usecase.InspectImport
 import com.example.roam.core.domain.usecase.DeleteEntry
 import com.example.roam.core.domain.usecase.GetEntryById
 import com.example.roam.core.domain.usecase.ObserveEntries
@@ -59,4 +61,6 @@ internal val domainModule: Module = module {
     factory { RecordSearch(get()) }
     factory { ClearSearchHistory(get()) }
     factory { ExportJournal(get()) }
+    factory { InspectImport(get()) }
+    factory { ImportJournal(get()) }
 }

@@ -102,3 +102,7 @@ ORDER BY
   CASE :sort WHEN 'UPDATED' THEN -journal_entry.updated_at WHEN 'OLDEST' THEN journal_entry.created_at
              ELSE -journal_entry.created_at END,
   journal_entry.id DESC;
+
+-- Every entry id, including soft-deleted, for import conflict detection.
+selectAllIds:
+SELECT id FROM journal_entry;

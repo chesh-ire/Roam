@@ -4,6 +4,7 @@ import com.example.roam.core.data.di.dataModule
 import com.example.roam.core.database.databaseModule
 import com.example.roam.platform.filesystem.documentExporterModule
 import com.example.roam.platform.filesystem.fileStorageModule
+import com.example.roam.platform.media.archivePickerModule
 import com.example.roam.platform.media.mediaModule
 import com.example.roam.platform.permissions.permissionsModule
 import com.example.roam.feature.collections.di.collectionsModule
@@ -22,6 +23,7 @@ internal val appModules: List<Module> = listOf(
     fileStorageModule,
     documentExporterModule,
     mediaModule,
+    archivePickerModule,
     permissionsModule,
     dataModule,
     domainModule,

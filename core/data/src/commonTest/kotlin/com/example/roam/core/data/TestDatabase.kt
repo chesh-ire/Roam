@@ -44,6 +44,16 @@ fun journalTest(block: suspend TestScope.(TestJournal) -> Unit) = runTest {
     }
 }
 
+/** Opens a second, independent in-memory journal inside a test (for export-then-import round trips). */
+suspend fun TestScope.journalTest2(block: suspend (TestJournal) -> Unit) {
+    val driver = createInMemoryDriver()
+    try {
+        block(TestJournal(driver, this))
+    } finally {
+        driver.close()
+    }
+}
+
 fun entry(
     id: String,
     title: String? = id,

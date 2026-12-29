@@ -2,7 +2,16 @@ package com.example.roam.feature.settings
 
 import com.example.roam.core.domain.export.ExportResult
 import com.example.roam.core.domain.export.JournalExporter
+import com.example.roam.core.domain.export.ImportConflictPolicy
+import com.example.roam.core.domain.export.ImportError
+import com.example.roam.core.domain.export.ImportInspection
+import com.example.roam.core.domain.export.ImportPreview
+import com.example.roam.core.domain.export.ImportResult
+import com.example.roam.core.domain.export.JournalImporter
 import com.example.roam.core.domain.usecase.ExportJournal
+import com.example.roam.core.domain.usecase.ImportJournal
+import com.example.roam.core.domain.usecase.InspectImport
+import com.example.roam.platform.media.ArchivePicker
 import com.example.roam.platform.filesystem.DocumentExporter
 import com.example.roam.platform.filesystem.ExportOutcome
 import com.example.roam.platform.filesystem.FileStorage
@@ -48,9 +57,65 @@ class SettingsViewModelTest {
         override fun absolutePath(relativePath: String) = "/abs/$relativePath"
     }
 
+    // Import fakes
+    var pickedArchive: String? = "/picked.zip"
+    var inspection: ImportInspection = ImportInspection.Valid(
+        ImportPreview(entryCount = 3, attachmentCount = 1, collectionCount = 1, tagCount = 2, exportedAt = 10, appVersion = "1.0", missingMedia = emptyList()),
+    )
+    var importResult = ImportResult(importedEntries = 3, skippedEntries = 0, importedCollections = 1, importedTags = 2, importedMedia = 1, missingMedia = 0)
+    var importedWithPolicy: ImportConflictPolicy? = null
+
+    private val picker = object : ArchivePicker {
+        override suspend fun pickArchive(): String? = pickedArchive
+    }
+    private val importer = object : JournalImporter {
+        override suspend fun inspect(archivePath: String) = inspection
+        override suspend fun import(archivePath: String, policy: ImportConflictPolicy): ImportResult {
+            importedWithPolicy = policy
+            return importResult
+        }
+    }
+
     private fun viewModel(): SettingsViewModel {
         Dispatchers.setMain(dispatcher)
-        return SettingsViewModel(ExportJournal(exporter), documentExporter, fileStorage)
+        return SettingsViewModel(
+            ExportJournal(exporter), InspectImport(importer), ImportJournal(importer),
+            picker, documentExporter, fileStorage,
+        )
+    }
+
+    @Test
+    fun `importing shows a preview then restores under the chosen policy`() = runTest(dispatcher) {
+        val vm = viewModel()
+        vm.chooseArchive()
+        advanceUntilIdle()
+        val preview = vm.uiState.value.import
+        assertTrue(preview is ImportState.Preview && preview.preview.entryCount == 3)
+
+        vm.setImportPolicy(ImportConflictPolicy.KeepExisting)
+        vm.confirmImport()
+        advanceUntilIdle()
+        assertEquals(ImportConflictPolicy.KeepExisting, importedWithPolicy)
+        assertEquals(ImportState.Done(importResult), vm.uiState.value.import)
+    }
+
+    @Test
+    fun `an invalid archive is reported and nothing is imported`() = runTest(dispatcher) {
+        inspection = ImportInspection.Invalid(ImportError.UnsupportedVersion)
+        val vm = viewModel()
+        vm.chooseArchive()
+        advanceUntilIdle()
+        assertEquals(ImportState.Invalid(ImportError.UnsupportedVersion), vm.uiState.value.import)
+        assertEquals(null, importedWithPolicy)
+    }
+
+    @Test
+    fun `cancelling the picker returns to idle`() = runTest(dispatcher) {
+        pickedArchive = null
+        val vm = viewModel()
+        vm.chooseArchive()
+        advanceUntilIdle()
+        assertEquals(ImportState.Idle, vm.uiState.value.import)
     }
 
     @AfterTest
