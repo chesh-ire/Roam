@@ -22,11 +22,16 @@ data class NewEntry(
     val attachments: List<NewAttachment> = emptyList(),
 )
 
-/** A file already copied into app storage. See [Attachment.localPath] for the path format. */
+/**
+ * A file already copied into app storage. See [Attachment.localPath] for the path format.
+ *
+ * @property id the id to store it under, for a caller that already refers to it by one; null for a new id.
+ */
 data class NewAttachment(
     val localPath: String,
     val mimeType: String,
     val caption: String? = null,
+    val id: String? = null,
 )
 
 class CreateEntry(
@@ -61,7 +66,7 @@ class CreateEntry(
 
         val attachments = new.attachments.mapIndexed { index, attachment ->
             Attachment(
-                id = ids.newId(),
+                id = attachment.id ?: ids.newId(),
                 entryId = entry.id,
                 localPath = attachment.localPath,
                 mimeType = attachment.mimeType,

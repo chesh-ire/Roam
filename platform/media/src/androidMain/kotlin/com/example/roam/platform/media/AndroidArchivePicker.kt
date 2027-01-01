@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import java.io.File
+import java.io.IOException
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -11,8 +12,7 @@ import kotlinx.coroutines.withContext
 /** Opens the system document picker filtered to ZIPs and copies the choice into the app cache. */
 internal class AndroidArchivePicker(private val context: Context) : ArchivePicker {
     override suspend fun pickArchive(): String? {
-        val activity = MediaHost.activity ?: throw NoActivityException()
-        val uri = activity.awaitResult(
+        val uri = awaitResult(
             registryKey("pickArchive"),
             OpenDocument(),
             arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"),
@@ -20,17 +20,17 @@ internal class AndroidArchivePicker(private val context: Context) : ArchivePicke
         return withContext(Dispatchers.IO) { copyToCache(uri) }
     }
 
-    private fun copyToCache(uri: Uri): String? {
+    private fun copyToCache(uri: Uri): String {
         val directory = File(context.cacheDir, "import").apply { mkdirs() }
+        directory.listFiles()?.forEach { it.delete() } // left from an earlier import
         val destination = File(directory, "${Uuid.random()}.zip")
-        return try {
-            context.contentResolver.openInputStream(uri)?.use { input ->
-                destination.outputStream().use { output -> input.copyTo(output) }
-            } ?: return null
-            destination.absolutePath
-        } catch (_: Exception) {
+        try {
+            val source = context.contentResolver.openInputStream(uri) ?: throw IOException("Cannot open $uri")
+            source.use { input -> destination.outputStream().use { output -> input.copyTo(output) } }
+            return destination.absolutePath
+        } catch (e: Exception) {
             destination.delete()
-            null
+            throw e // reported to the user, unlike a cancelled choice
         }
     }
 }

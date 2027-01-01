@@ -20,6 +20,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.roam.core.common.formatDate
@@ -49,7 +53,7 @@ fun SettingsScreen(
                 .padding(horizontal = spacing.lg, vertical = spacing.xl),
             verticalArrangement = Arrangement.spacedBy(spacing.xl),
         ) {
-            Text("Settings", style = RoamTheme.typography.display, color = RoamTheme.colors.textPrimary)
+            Text("Settings", Modifier.semantics { heading() }, style = RoamTheme.typography.display, color = RoamTheme.colors.textPrimary)
             AppearanceSection(uiState.preferences.theme, viewModel::setTheme)
             JournalSection(uiState.preferences.journalSort, viewModel::setJournalSort)
             StorageAndBackupSection(uiState, viewModel)
@@ -102,7 +106,7 @@ private fun ExportStatus(state: ExportState, onDismiss: () -> Unit) {
         }
         ExportState.Empty -> "There are no entries to export yet."
         ExportState.Cancelled -> "Export cancelled."
-        ExportState.Failed -> "The export couldn't be completed. Please try again."
+        ExportState.Failed -> "The export couldn't be completed. Check that there is free space and try again."
     }
     StatusCard(message, isProblem = state == ExportState.Failed, onDismiss = onDismiss)
 }
@@ -149,7 +153,7 @@ private fun ImportStatus(state: ImportState, onDismiss: () -> Unit) {
             StatusCard(message, isProblem = false, onDismiss = onDismiss)
         }
         is ImportState.Invalid -> StatusCard(state.error.message(), isProblem = true, onDismiss = onDismiss)
-        ImportState.Failed -> StatusCard("The import couldn't be completed. Your journal was not changed.", isProblem = true, onDismiss = onDismiss)
+        ImportState.Failed -> StatusCard("The import couldn't be completed. Your journal was not changed. Check that there is free space and try again.", isProblem = true, onDismiss = onDismiss)
         else -> Unit
     }
 }
@@ -205,6 +209,7 @@ private fun StatusCard(message: String, isProblem: Boolean, onDismiss: () -> Uni
         Column(verticalArrangement = Arrangement.spacedBy(RoamTheme.spacing.sm)) {
             Text(
                 text = message,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 style = RoamTheme.typography.body,
                 color = if (isProblem) RoamTheme.colors.error else RoamTheme.colors.textPrimary,
             )
@@ -219,7 +224,7 @@ private fun AppearanceSection(theme: com.example.roam.core.domain.preferences.Th
     val options = com.example.roam.core.domain.preferences.ThemePreference.entries
     Column(verticalArrangement = Arrangement.spacedBy(RoamTheme.spacing.md)) {
         RoamSectionHeader("Appearance")
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(RoamTheme.spacing.sm), verticalArrangement = Arrangement.spacedBy(RoamTheme.spacing.sm)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(RoamTheme.spacing.sm)) {
             options.forEach { option ->
                 RoamTag(label = option.themeLabel(), selected = option == theme, onClick = { onTheme(option) })
             }
@@ -233,7 +238,7 @@ private fun JournalSection(sort: com.example.roam.core.domain.usecase.SearchSort
     Column(verticalArrangement = Arrangement.spacedBy(RoamTheme.spacing.md)) {
         RoamSectionHeader("Journal")
         Text("Default order for your journal timeline.", style = RoamTheme.typography.body, color = RoamTheme.colors.textSecondary)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(RoamTheme.spacing.sm), verticalArrangement = Arrangement.spacedBy(RoamTheme.spacing.sm)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(RoamTheme.spacing.sm)) {
             com.example.roam.core.domain.usecase.SearchSort.entries.forEach { option ->
                 RoamTag(label = option.sortLabel(), selected = option == sort, onClick = { onSort(option) })
             }
@@ -303,11 +308,11 @@ private fun formatBytes(bytes: Long): String {
 }
 
 private fun ImportError.message(): String = when (this) {
-    ImportError.NotAnArchive -> "That file isn't a ZIP archive."
-    ImportError.MissingManifest, ImportError.MissingJournal -> "This archive isn't a Roam export."
+    ImportError.NotAnArchive -> "That file isn't a ZIP archive. Choose the .zip file Roam exported."
+    ImportError.MissingManifest, ImportError.MissingJournal -> "This archive isn't a Roam export. Choose the .zip file Roam exported."
     ImportError.UnknownFormat -> "This archive wasn't created by Roam."
     ImportError.UnsupportedVersion -> "This archive was made by a newer version of Roam. Please update to import it."
-    ImportError.Malformed -> "This archive is damaged and couldn't be read."
+    ImportError.Malformed -> "This archive is damaged and couldn't be read. Try another copy of it."
     ImportError.UnsafePaths -> "This archive contains unsafe file paths and was rejected."
-    ImportError.Unreadable -> "This archive couldn't be read."
+    ImportError.Unreadable -> "This archive couldn't be read. Try choosing it again."
 }

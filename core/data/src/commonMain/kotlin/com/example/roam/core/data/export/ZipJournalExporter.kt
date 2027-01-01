@@ -16,6 +16,7 @@ import com.example.roam.core.domain.richtext.toMarkdown
 import com.example.roam.platform.filesystem.FileStorage
 import kotlin.coroutines.CoroutineContext
 import kotlin.time.Clock
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -29,6 +30,9 @@ private const val EXPORT_DIRECTORY = "export"
  * Builds the export archive by streaming it to a file in app storage: media files are copied one at
  * a time, so the whole journal and all its images are never held in memory together. The archive is
  * self-contained and uses only relative paths — no device paths leak into it.
+ *
+ * Only the latest archive is kept: it has to outlive this call because the share UI reads it later,
+ * so each export clears the one before. An export that fails or is cancelled leaves nothing behind.
  */
 internal class ZipJournalExporter(
     private val entries: JournalEntryRepository,
@@ -54,13 +58,17 @@ internal class ZipJournalExporter(
 
         val relativePath = "$EXPORT_DIRECTORY/Roam-Export-$now.zip"
         val archivePath = fileStorage.absolutePath(relativePath).toPath()
-        archivePath.parent?.let { fileSystem.createDirectories(it) }
+        archivePath.parent?.let { directory ->
+            fileSystem.createDirectories(directory)
+            fileSystem.list(directory).forEach { fileSystem.delete(it) }
+        }
 
         val missingMedia = mutableListOf<String>()
         val entryTags = mutableListOf<ExportEntryTag>()
         var mediaCount = 0
 
         val sink = fileSystem.sink(archivePath).buffer()
+        var isComplete = false
         try {
             val zip = ZipArchive(sink)
 
@@ -68,7 +76,7 @@ internal class ZipJournalExporter(
             val exportEntries = allEntries.map { entry ->
                 val entryAttachments = attachments.getForEntry(entry.id).map { attachment ->
                     val mediaPath = "media/image-${attachment.id}.${attachment.extension()}"
-                    val bytes = runCatching { fileStorage.read(attachment.localPath) }.getOrNull()
+                    val bytes = readOrNull(attachment.localPath)
                     if (bytes == null) {
                         missingMedia += mediaPath
                     } else {
@@ -100,11 +108,24 @@ internal class ZipJournalExporter(
                 zip.put("entries/entry-${entry.id}.md", markdown(entry, exported).encodeToByteArray())
             }
             zip.finish()
+            sink.close() // flushes, so a full disk is reported here rather than hidden below
+            isComplete = true
         } finally {
-            sink.close()
+            if (!isComplete) {
+                runCatching { sink.close() }
+                runCatching { fileSystem.delete(archivePath) }
+            }
         }
 
         ExportResult(relativePath, allEntries.size, mediaCount, missingMedia)
+    }
+
+    private suspend fun readOrNull(path: String): ByteArray? = try {
+        fileStorage.read(path)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
     }
 
     private suspend fun JournalEntry.tags(): List<String> =
@@ -127,6 +148,7 @@ internal class ZipJournalExporter(
     private fun Attachment.extension(): String =
         when (mimeType.lowercase()) {
             "image/png" -> "png"; "image/gif" -> "gif"; "image/webp" -> "webp"; "image/heic", "image/heif" -> "heic"
+            "image/bmp" -> "bmp"; "image/tiff" -> "tiff"
             else -> "jpg"
         }
 

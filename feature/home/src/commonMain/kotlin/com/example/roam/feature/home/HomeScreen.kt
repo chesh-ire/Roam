@@ -17,6 +17,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -54,7 +56,7 @@ fun HomeScreen(
 ) {
     when (val feed = uiState.feed) {
         LoadState.Loading -> Unit // a local read; a spinner would only flash
-        LoadState.Failed -> MessageScreen(uiState.wordmark, "Your journal couldn't be opened.", modifier)
+        LoadState.Failed -> MessageScreen(uiState.wordmark, "Your journal couldn't be opened. Close Roam and open it again.", modifier)
         is LoadState.Ready -> HomeContent(uiState, feed.value, onOpenEntry, onCapture, modifier)
     }
 }
@@ -140,7 +142,7 @@ private fun Header(uiState: HomeUiState, onCapture: () -> Unit) {
         if (uiState.dateLine != null) {
             Text(uiState.dateLine, style = RoamTheme.typography.label, color = RoamTheme.colors.textSecondary)
         }
-        Text(uiState.wordmark, style = RoamTheme.typography.display, color = RoamTheme.colors.textPrimary)
+        Text(uiState.wordmark, Modifier.semantics { heading() }, style = RoamTheme.typography.display, color = RoamTheme.colors.textPrimary)
         Text(
             text = uiState.tagline,
             style = RoamTheme.typography.body,

@@ -48,17 +48,19 @@ class SettingsViewModelTest {
             return outcome
         }
     }
+    private val deleted = mutableListOf<String>()
     private val fileStorage = object : FileStorage {
         override suspend fun write(relativePath: String, bytes: ByteArray) = Unit
         override suspend fun read(relativePath: String): ByteArray? = null
         override suspend fun exists(relativePath: String) = false
-        override suspend fun delete(relativePath: String) = false
+        override suspend fun delete(relativePath: String) = deleted.add(relativePath)
         override suspend fun importUnique(sourceUri: String, directory: String, extension: String) = ""
         override fun absolutePath(relativePath: String) = "/abs/$relativePath"
         override suspend fun directorySize(relativeDirectory: String) = 0L
     }
 
     // Import fakes
+    private var pickerThrows = false
     var pickedArchive: String? = "/picked.zip"
     var inspection: ImportInspection = ImportInspection.Valid(
         ImportPreview(entryCount = 3, attachmentCount = 1, collectionCount = 1, tagCount = 2, exportedAt = 10, appVersion = "1.0", missingMedia = emptyList()),
@@ -67,7 +69,7 @@ class SettingsViewModelTest {
     var importedWithPolicy: ImportConflictPolicy? = null
 
     private val picker = object : ArchivePicker {
-        override suspend fun pickArchive(): String? = pickedArchive
+        override suspend fun pickArchive(): String? = if (pickerThrows) throw RuntimeException("unreadable") else pickedArchive
     }
     private val importer = object : JournalImporter {
         override suspend fun inspect(archivePath: String) = inspection
@@ -126,6 +128,15 @@ class SettingsViewModelTest {
         assertEquals(ImportState.Idle, vm.uiState.value.import)
     }
 
+    @Test
+    fun `an archive that cannot be opened is reported and not taken for a cancellation`() = runTest(dispatcher) {
+        pickerThrows = true
+        val vm = viewModel()
+        vm.chooseArchive()
+        advanceUntilIdle()
+        assertEquals(ImportState.Failed, vm.uiState.value.import)
+    }
+
     @AfterTest
     fun tearDown() = Dispatchers.resetMain()
 
@@ -159,6 +170,7 @@ class SettingsViewModelTest {
         advanceUntilIdle()
 
         assertEquals("/abs/export/Roam.zip", sharedWith) // resolved to an absolute path for the saver
+        assertTrue(deleted.isEmpty()) // the receiving app may still be reading it
         assertEquals(ExportState.Shared(result), vm.uiState.value.export)
     }
 
@@ -188,6 +200,7 @@ class SettingsViewModelTest {
         vm.exportJournal()
         advanceUntilIdle()
         assertEquals(ExportState.Cancelled, vm.uiState.value.export)
+        assertEquals(listOf("export/Roam.zip"), deleted) // nobody received this copy of the journal
     }
 
     @Test

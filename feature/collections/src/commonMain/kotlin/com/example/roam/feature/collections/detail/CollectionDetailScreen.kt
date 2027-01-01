@@ -4,20 +4,22 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -25,10 +27,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.roam.core.common.LoadState
@@ -61,7 +70,7 @@ fun CollectionDetailScreen(
 
     when (val collection = uiState.collection) {
         LoadState.Loading -> Unit
-        LoadState.Failed -> MessageScreen("Not opened", "This collection couldn't be read.", modifier)
+        LoadState.Failed -> MessageScreen("Not opened", "This collection couldn't be read. Go back and try again.", modifier)
         is LoadState.Ready -> {
             val value = collection.value
             if (value == null) {
@@ -83,7 +92,8 @@ private fun CollectionPage(
 ) {
     val spacing = RoamTheme.spacing
     val scope = rememberCoroutineScope()
-    var isEditing by remember { mutableStateOf(false) }
+    var isEditing by rememberSaveable { mutableStateOf(false) }
+    var isConfirmingDelete by rememberSaveable { mutableStateOf(false) }
     var isAdding by remember { mutableStateOf(false) }
     var choosingCover by remember { mutableStateOf(false) }
     var addable by remember { mutableStateOf<List<EntryCard>>(emptyList()) }
@@ -112,18 +122,26 @@ private fun CollectionPage(
                         style = RoamTheme.typography.caption,
                         color = RoamTheme.colors.textSecondary,
                     )
-                    Text(collection.name, style = RoamTheme.typography.display, color = RoamTheme.colors.textPrimary)
+                    Text(collection.name, Modifier.semantics { heading() }, style = RoamTheme.typography.display, color = RoamTheme.colors.textPrimary)
                     if (collection.description != null) {
                         Text(collection.description, style = RoamTheme.typography.body, color = RoamTheme.colors.textSecondary)
                     }
                 }
             }
             item("actions") {
-                Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) { // wraps with larger text
                     RoamButton("Edit", { isEditing = true }, style = RoamButtonStyle.Secondary)
                     RoamButton("Add entry", { scope.launch { addable = viewModel.addableEntries(); isAdding = true } }, style = RoamButtonStyle.Quiet)
                     RoamButton("Cover", { scope.launch { covers = viewModel.coverCandidates(); choosingCover = true } }, style = RoamButtonStyle.Quiet)
-                    RoamButton("Delete", viewModel::delete, style = RoamButtonStyle.Quiet)
+                    RoamButton("Delete", { isConfirmingDelete = true }, style = RoamButtonStyle.Quiet)
+                }
+                uiState.error?.let { error ->
+                    Text(
+                        text = error,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        style = RoamTheme.typography.caption,
+                        color = RoamTheme.colors.error,
+                    )
                 }
             }
             item("entries-header") { RoamSectionHeader("Entries") }
@@ -142,7 +160,12 @@ private fun CollectionPage(
                             pinned = entry.pinned,
                             showDivider = false,
                         )
-                        RoamButton("Remove from collection", { viewModel.removeEntry(entry.id) }, style = RoamButtonStyle.Quiet)
+                        RoamButton(
+                            text = "Remove from collection",
+                            onClick = { viewModel.removeEntry(entry.id) },
+                            modifier = Modifier.semantics { contentDescription = "Remove ${entry.title} from collection" },
+                            style = RoamButtonStyle.Quiet,
+                        )
                         RoamDivider()
                     }
                 }
@@ -156,8 +179,18 @@ private fun CollectionPage(
             initialName = collection.name,
             initialDescription = collection.description.orEmpty(),
             errorText = uiState.nameError,
-            onConfirm = { name, description -> viewModel.edit(name, description); if (uiState.nameError == null) isEditing = false },
-            onDismiss = { isEditing = false },
+            onConfirm = { name, description -> viewModel.edit(name, description) { isEditing = false } },
+            onDismiss = { isEditing = false; viewModel.clearNameError() },
+        )
+    }
+    if (isConfirmingDelete) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { isConfirmingDelete = false },
+            title = { Text("Delete this collection?", style = RoamTheme.typography.title) },
+            text = { Text("Its entries stay in your journal. This can't be undone.", style = RoamTheme.typography.body) },
+            confirmButton = { RoamButton("Delete collection", { isConfirmingDelete = false; viewModel.delete() }) },
+            dismissButton = { RoamButton("Keep it", { isConfirmingDelete = false }, style = RoamButtonStyle.Quiet) },
+            shape = RoamTheme.shapes.lg,
         )
     }
     if (isAdding) {
@@ -198,7 +231,8 @@ private fun PickerSheet(
                     items(items, key = { it.first }) { (id, label) ->
                         Text(
                             text = label,
-                            modifier = Modifier.fillMaxWidth().clickable { onPick(id) }.padding(vertical = RoamTheme.spacing.sm),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { onPick(id) }
+                                .wrapContentHeight().padding(vertical = RoamTheme.spacing.sm),
                             style = RoamTheme.typography.body,
                             color = RoamTheme.colors.textPrimary,
                         )
@@ -231,11 +265,11 @@ private fun CoverSheet(
                     horizontalArrangement = Arrangement.spacedBy(RoamTheme.spacing.sm),
                     verticalArrangement = Arrangement.spacedBy(RoamTheme.spacing.sm),
                 ) {
-                    gridItems(candidates, key = { it.attachmentId }) { candidate ->
+                    gridItemsIndexed(candidates, key = { _, it -> it.attachmentId }) { index, candidate ->
                         RoamImage(
                             path = candidate.path,
-                            contentDescription = "Cover option",
-                            modifier = Modifier.aspectRatio(1f).clip(RoamTheme.shapes.sm).clickable { onPick(candidate.attachmentId) },
+                            contentDescription = "Photo ${index + 1} of ${candidates.size}",
+                            modifier = Modifier.aspectRatio(1f).clip(RoamTheme.shapes.sm).clickable(role = Role.Button) { onPick(candidate.attachmentId) },
                         )
                     }
                 }

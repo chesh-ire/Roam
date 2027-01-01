@@ -11,10 +11,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
@@ -23,10 +25,17 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -38,6 +47,7 @@ import com.example.roam.core.designsystem.component.RoamEntryItem
 import com.example.roam.core.designsystem.component.RoamSectionHeader
 import com.example.roam.core.designsystem.component.RoamTag
 import com.example.roam.core.designsystem.component.RoamTextField
+import com.example.roam.core.designsystem.component.pointerCursor
 import com.example.roam.core.designsystem.theme.RoamTheme
 import com.example.roam.core.domain.model.EntryType
 import com.example.roam.core.domain.model.label
@@ -53,7 +63,7 @@ fun SearchScreen(
     viewModel: SearchViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    var showFilters by remember { mutableStateOf(false) }
+    var showFilters by rememberSaveable { mutableStateOf(false) }
 
     Box(modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
@@ -68,6 +78,7 @@ fun SearchScreen(
                     onSubmit = viewModel::onSubmit,
                     onClear = viewModel::clearQuery,
                     filtersActive = uiState.criteria.hasFilters,
+                    filtersShown = showFilters,
                     onToggleFilters = { showFilters = !showFilters },
                 )
             }
@@ -88,10 +99,11 @@ private fun SearchInput(
     onSubmit: () -> Unit,
     onClear: () -> Unit,
     filtersActive: Boolean,
+    filtersShown: Boolean,
     onToggleFilters: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(RoamTheme.spacing.sm)) {
-        Text("Search", style = RoamTheme.typography.display, color = RoamTheme.colors.textPrimary)
+        Text("Search", Modifier.semantics { heading() }, style = RoamTheme.typography.display, color = RoamTheme.colors.textPrimary)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RoamTheme.spacing.sm)) {
             Box(Modifier.weight(1f)) {
                 RoamTextField(
@@ -103,7 +115,15 @@ private fun SearchInput(
                 )
             }
             if (query.isNotEmpty()) RoamButton("Clear", onClick = onClear, style = RoamButtonStyle.Quiet)
-            RoamButton(if (filtersActive) "Filters •" else "Filters", onClick = onToggleFilters, style = RoamButtonStyle.Quiet)
+            RoamButton(
+                text = if (filtersActive) "Filters •" else "Filters",
+                onClick = onToggleFilters,
+                modifier = Modifier.semantics {
+                    contentDescription = if (filtersActive) "Filters, in use" else "Filters"
+                    stateDescription = if (filtersShown) "Shown" else "Hidden"
+                },
+                style = RoamButtonStyle.Quiet,
+            )
         }
     }
 }
@@ -157,7 +177,7 @@ private fun Filters(uiState: SearchUiState, viewModel: SearchViewModel) {
 private fun FilterGroup(title: String, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(RoamTheme.spacing.xs)) {
         Text(title, style = RoamTheme.typography.label, color = RoamTheme.colors.textSecondary)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(RoamTheme.spacing.sm), verticalArrangement = Arrangement.spacedBy(RoamTheme.spacing.sm)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(RoamTheme.spacing.sm)) {
             content()
         }
     }
@@ -170,7 +190,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.searchBody(
 ) {
     when (val results = uiState.results) {
         LoadState.Loading -> Unit
-        LoadState.Failed -> item("error") { Message("Search couldn't run", "Something went wrong. Try again.") }
+        LoadState.Failed -> item("error") { Message("Search couldn't run", "Your entries are safe. Change a word or a filter to try again.") }
         is LoadState.Ready -> when {
             uiState.isResting -> restingState(uiState, viewModel)
             results.value.isEmpty() -> item("none") {
@@ -201,10 +221,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.restingState(uiState:
                 RoamButton("Clear", onClick = viewModel::clearHistory, style = RoamButtonStyle.Quiet)
             })
         }
-        items(uiState.recents, key = { it }) { recent ->
+        // Prefixed: a search for "input" would otherwise share its key with the search field above.
+        items(uiState.recents, key = { "recent:$it" }) { recent ->
             Text(
                 text = recent,
-                modifier = Modifier.fillMaxWidth().clickable { viewModel.applyRecent(recent) }.padding(vertical = RoamTheme.spacing.sm),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).pointerCursor()
+                    .clickable(role = Role.Button) { viewModel.applyRecent(recent) }
+                    .wrapContentHeight().padding(vertical = RoamTheme.spacing.sm),
                 style = RoamTheme.typography.body,
                 color = RoamTheme.colors.textPrimary,
             )
@@ -214,7 +237,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.restingState(uiState:
 
 @Composable
 private fun Message(title: String, body: String) {
-    Column(Modifier.fillMaxWidth().padding(vertical = RoamTheme.spacing.xl), verticalArrangement = Arrangement.spacedBy(RoamTheme.spacing.sm)) {
+    Column(
+        Modifier.fillMaxWidth().padding(vertical = RoamTheme.spacing.xl).semantics { liveRegion = LiveRegionMode.Polite },
+        verticalArrangement = Arrangement.spacedBy(RoamTheme.spacing.sm)) {
         Text(title, style = RoamTheme.typography.headline, color = RoamTheme.colors.textPrimary)
         Text(body, style = RoamTheme.typography.body, color = RoamTheme.colors.textSecondary)
     }

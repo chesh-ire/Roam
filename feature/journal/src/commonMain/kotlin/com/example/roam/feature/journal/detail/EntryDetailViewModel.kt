@@ -10,21 +10,22 @@ import com.example.roam.core.domain.model.Attachment
 import com.example.roam.core.domain.model.JournalEntry
 import com.example.roam.core.domain.repository.AttachmentRepository
 import com.example.roam.core.domain.repository.CollectionRepository
-import com.example.roam.core.domain.repository.TagRepository
-import com.example.roam.core.domain.usecase.AssignEntryToCollection
-import com.example.roam.core.domain.usecase.ObserveCollections
 import com.example.roam.core.domain.repository.JournalEntryRepository
+import com.example.roam.core.domain.repository.TagRepository
 import com.example.roam.core.domain.richtext.RichTextCodec
 import com.example.roam.core.domain.richtext.RichTextDecodeResult
+import com.example.roam.core.domain.usecase.AssignEntryToCollection
 import com.example.roam.core.domain.usecase.DeleteEntry
+import com.example.roam.core.domain.usecase.ObserveCollections
 import com.example.roam.core.domain.usecase.UpdateEntry
 import com.example.roam.feature.journal.caption
+import com.example.roam.platform.filesystem.FileStorage
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import com.example.roam.platform.filesystem.FileStorage
-import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -83,7 +84,7 @@ class EntryDetailViewModel(
     val uiState: StateFlow<EntryDetailUiState> = combine(
         detail.asLoadState(),
         actions,
-        observeCollections(),
+        observeCollections().catch { emit(emptyList()) }, // only needed to move the entry
     ) { entry, actions, collections -> actions.copy(entry = entry, collections = collections) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), EntryDetailUiState())
 

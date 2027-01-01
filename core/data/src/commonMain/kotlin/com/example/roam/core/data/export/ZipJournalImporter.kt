@@ -16,6 +16,7 @@ import com.example.roam.core.domain.model.JournalEntry
 import com.example.roam.platform.filesystem.FileStorage
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import okio.FileSystem
@@ -51,6 +52,8 @@ internal class ZipJournalImporter(
                 if (attachments.any { !isSafeMediaPath(it.mediaPath) }) {
                     return@withContext ImportInspection.Invalid(ImportError.UnsafePaths)
                 }
+                // Ids are primary keys: a repeated one could only fail later, part way through.
+                if (!read.data.hasUniqueIds()) return@withContext ImportInspection.Invalid(ImportError.Malformed)
                 val zip = fileSystem.openZip(archivePath.toPath())
                 val missing = attachments.filterNot { zip.exists(it.mediaPath.toPath()) }.map { it.mediaPath }
                 ImportInspection.Valid(
@@ -91,42 +94,35 @@ internal class ZipJournalImporter(
             val writtenMedia = mutableListOf<String>()
             var missingMedia = 0
             try {
-                val mediaPaths = HashMap<String, String?>() // archive path -> new relative path (null if absent)
-                for (attachment in attachments) {
-                    if (attachment.mediaPath in mediaPaths) continue
-                    val source = attachment.mediaPath.toPath()
-                    if (!zip.exists(source)) {
-                        mediaPaths[attachment.mediaPath] = null
+                // One file per attachment, even if the archive shares one, because removing an
+                // attachment deletes its file. Entries being skipped do not need theirs at all.
+                val mediaPaths = HashMap<String, String>() // attachment id -> new relative path, if present
+                for ((attachment, archiveMedia) in plan.attachmentsToImport) {
+                    val source = archiveMedia.toPath()
+                    val bytes = if (zip.exists(source)) zip.readAllBytes(source) else null
+                    if (bytes == null || bytes.isEmpty()) { // absent or corrupt: the entry comes in without it
                         missingMedia++
                         continue
                     }
-                    val bytes = zip.readAllBytes(source)
-                    if (bytes.isEmpty()) { // corrupt / empty: skip the file, keep metadata without it
-                        mediaPaths[attachment.mediaPath] = null
-                        missingMedia++
-                        continue
-                    }
-                    val relativePath = "$IMPORT_MEDIA_DIRECTORY/${ids.newId()}.${attachment.mediaPath.substringAfterLast('.', "jpg")}"
+                    val relativePath = "$IMPORT_MEDIA_DIRECTORY/${ids.newId()}.${mediaExtension(archiveMedia)}"
+                    writtenMedia += relativePath // before writing: a write can fail part way through
                     fileStorage.write(relativePath, bytes)
-                    writtenMedia += relativePath
-                    mediaPaths[attachment.mediaPath] = relativePath
+                    mediaPaths[attachment.id] = relativePath
                 }
 
-                var importedMedia = 0
                 database.transactionWithResult {
                     // Collections first (cover cleared), then entries, attachments, covers, tags, links.
                     plan.collectionsToImport.forEach { collection ->
                         database.collectionQueries.insert(collection.copy(coverAttachmentId = null).toRow())
                     }
                     plan.entriesToImport.forEach { entry -> database.journalEntryQueries.insert(entry.toRow()) }
-                    plan.attachmentsToImport.forEach { (attachment, archivePath) ->
-                        val stored = mediaPaths[archivePath] ?: return@forEach // media absent -> skip the file row
+                    plan.attachmentsToImport.forEach { (attachment, _) ->
+                        val stored = mediaPaths[attachment.id] ?: return@forEach // media absent -> skip the file row
                         database.attachmentQueries.insert(attachment.copy(localPath = stored).toRow())
-                        importedMedia++
                     }
                     plan.collectionsToImport.forEach { collection ->
                         collection.coverAttachmentId?.let { cover ->
-                            if (existingAttachmentIds.contains(cover) || plan.importedAttachmentIds.contains(cover)) {
+                            if (cover in mediaPaths) { // a cover whose photo was missing has no row to refer to
                                 database.collectionQueries.update(
                                     name = collection.name, description = collection.description,
                                     coverAttachmentId = cover, createdAt = collection.createdAt,
@@ -148,21 +144,26 @@ internal class ZipJournalImporter(
                     skippedEntries = plan.skippedEntries,
                     importedCollections = plan.collectionsToImport.size,
                     importedTags = plan.tagsToInsert.size,
-                    importedMedia = importedMedia,
+                    importedMedia = mediaPaths.size,
                     missingMedia = missingMedia,
                 )
-            } catch (e: CancellationException) {
-                cleanUp(writtenMedia)
-                throw e
-            } catch (e: Exception) {
+            } catch (e: Exception) { // including cancellation
                 cleanUp(writtenMedia) // database changes already rolled back by the failed transaction
                 throw e
             }
         }
 
-    private suspend fun cleanUp(writtenMedia: List<String>) {
+    /** Runs even when the import was cancelled, where a suspending delete would otherwise not. */
+    private suspend fun cleanUp(writtenMedia: List<String>) = withContext(NonCancellable) {
         writtenMedia.forEach { runCatching { fileStorage.delete(it) } }
     }
+
+    private fun mediaExtension(path: String): String =
+        path.substringAfterLast('/').substringAfterLast('.', "").filter { it.isLetterOrDigit() }.ifEmpty { "jpg" }
+
+    private fun JournalExportData.hasUniqueIds(): Boolean = listOf(
+        entries.map { it.id }, entries.flatMap { it.attachments }.map { it.id }, collections.map { it.id }, tags.map { it.id },
+    ).all { ids -> ids.size == ids.toSet().size }
 
     private fun FileSystem.readAllBytes(path: okio.Path): ByteArray {
         val source = source(path).buffer()
@@ -223,7 +224,6 @@ internal class ZipJournalImporter(
         val attachmentsToImport = mutableListOf<Pair<Attachment, String>>() // domain attachment + archive media path
         val tagsToInsert = mutableListOf<TagInsert>()
         val entryTagsToImport = mutableListOf<Pair<String, String>>()
-        val importedAttachmentIds = mutableSetOf<String>()
         var skippedEntries = 0
 
         init {
@@ -236,9 +236,14 @@ internal class ZipJournalImporter(
                 return candidate
             }
 
-            // Collections: never overwrite an existing id; regenerate if it clashes.
+            // Collections: never overwrite an existing id. When skipping duplicates the local collection
+            // stands in for the archived one; otherwise regenerate the id if it clashes.
             val collectionIdRemap = HashMap<String, String>()
             data.collections.forEach { collection ->
+                if (policy == ImportConflictPolicy.KeepExisting && collection.id in existingCollectionIds) {
+                    collectionIdRemap[collection.id] = collection.id
+                    return@forEach
+                }
                 val newId = freshId(collection.id)
                 collectionIdRemap[collection.id] = newId
                 collectionsToImport += Collection(
@@ -251,8 +256,9 @@ internal class ZipJournalImporter(
             // Tags: reuse a local tag with the same normalized name; otherwise insert (fresh id if clashing).
             val tagIdRemap = HashMap<String, String>()
             val takenTagIds = HashSet(existingTagIds)
+            val tagIdByNormalized = HashMap(localTagIdByNormalized)
             data.tags.forEach { tag ->
-                val local = localTagIdByNormalized[tag.normalizedName]
+                val local = tagIdByNormalized[tag.normalizedName]
                 if (local != null) {
                     tagIdRemap[tag.id] = local
                 } else {
@@ -260,6 +266,7 @@ internal class ZipJournalImporter(
                     while (newId in takenTagIds) newId = ids.newId()
                     takenTagIds += newId
                     tagIdRemap[tag.id] = newId
+                    tagIdByNormalized[tag.normalizedName] = newId
                     tagsToInsert += TagInsert(newId, tag.name, tag.normalizedName)
                 }
             }
@@ -284,7 +291,6 @@ internal class ZipJournalImporter(
                 entry.attachments.forEach { attachment ->
                     val newAttId = freshId(attachment.id)
                     attachmentIdRemap[attachment.id] = newAttId
-                    importedAttachmentIds += newAttId
                     attachmentsToImport += Attachment(
                         id = newAttId, entryId = newEntryId, localPath = "", mimeType = attachment.mimeType,
                         caption = attachment.caption, sortOrder = attachment.sortOrder, createdAt = attachment.createdAt,

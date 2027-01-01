@@ -1,19 +1,18 @@
 package com.example.roam.feature.journal.attachment
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.example.roam.core.designsystem.component.RoamButton
 import com.example.roam.core.designsystem.component.RoamButtonStyle
@@ -37,11 +36,13 @@ internal fun AttachmentsEditorUi(
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(RoamTheme.spacing.md)) {
         RoamSectionHeader(
             title = "Photographs",
-            supportingText = if (state.importFailed) "Some photos couldn't be added." else null,
+            modifier = Modifier.semantics { if (state.importFailed) liveRegion = LiveRegionMode.Polite },
+            supportingText = if (state.importFailed) "Some photos couldn't be added. Try adding them again." else null,
         )
         state.images.forEachIndexed { index, image ->
             AttachmentRow(
                 image = image,
+                number = index + 1,
                 isFirst = index == 0,
                 isLast = index == state.images.lastIndex,
                 onCaptionChange = { onCaptionChange(image.id, it) },
@@ -62,6 +63,7 @@ internal fun AttachmentsEditorUi(
 @Composable
 private fun AttachmentRow(
     image: DraftAttachment,
+    number: Int,
     isFirst: Boolean,
     isLast: Boolean,
     onCaptionChange: (String) -> Unit,
@@ -75,7 +77,7 @@ private fun AttachmentRow(
     ) {
         RoamImage(
             path = image.absolutePath,
-            contentDescription = image.caption.ifBlank { "Photograph" },
+            contentDescription = image.caption.ifBlank { "Photograph $number" },
             modifier = Modifier.size(84.dp).clip(RoamTheme.shapes.md),
         )
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RoamTheme.spacing.xs)) {
@@ -86,11 +88,14 @@ private fun AttachmentRow(
                 singleLine = false,
                 maxLines = 2,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(RoamTheme.spacing.sm)) {
-                if (!isFirst) RoamButton("Up", onMoveUp, style = RoamButtonStyle.Quiet)
-                if (!isLast) RoamButton("Down", onMoveDown, style = RoamButtonStyle.Quiet)
-                RoamButton("Remove", onRemove, style = RoamButtonStyle.Quiet)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(RoamTheme.spacing.sm)) { // wraps with larger text
+                // Every photo has the same buttons, so each says which photo it is for.
+                if (!isFirst) RoamButton("Up", onMoveUp, describedAs("Move photograph $number up"), RoamButtonStyle.Quiet)
+                if (!isLast) RoamButton("Down", onMoveDown, describedAs("Move photograph $number down"), RoamButtonStyle.Quiet)
+                RoamButton("Remove", onRemove, describedAs("Remove photograph $number"), RoamButtonStyle.Quiet)
             }
         }
     }
 }
+
+private fun describedAs(action: String) = Modifier.semantics { contentDescription = action }

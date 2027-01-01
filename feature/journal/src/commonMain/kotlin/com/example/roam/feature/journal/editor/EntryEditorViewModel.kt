@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.roam.core.domain.DomainError
 import com.example.roam.core.domain.DomainResult
+import com.example.roam.core.domain.model.Collection
 import com.example.roam.core.domain.model.EntryType
 import com.example.roam.core.domain.model.JournalEntry
 import com.example.roam.core.domain.richtext.RichTextCodec
@@ -15,28 +16,27 @@ import com.example.roam.core.domain.richtext.RichTextDecodeResult
 import com.example.roam.core.domain.richtext.RichTextDocument
 import com.example.roam.core.domain.usecase.CreateEntry
 import com.example.roam.core.domain.usecase.GetEntryById
-import com.example.roam.core.domain.model.Collection
 import com.example.roam.core.domain.usecase.NewEntry
 import com.example.roam.core.domain.usecase.ObserveCollections
 import com.example.roam.core.domain.usecase.UpdateEntry
 import com.example.roam.feature.journal.attachment.AttachmentEditor
 import com.example.roam.feature.journal.attachment.AttachmentsState
-import com.example.roam.feature.journal.tag.TagChip
-import com.example.roam.feature.journal.tag.TagEditor
 import com.example.roam.feature.journal.editor.EntryEditorUiState.Phase
 import com.example.roam.feature.journal.richtext.RichTextDraft
+import com.example.roam.feature.journal.tag.TagChip
+import com.example.roam.feature.journal.tag.TagEditor
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
@@ -65,7 +65,7 @@ class EntryEditorViewModel(
 
     /** Collections the user can file this entry under. */
     val collections: StateFlow<List<Collection>> =
-        observeCollections().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        observeCollections().catch { emit(emptyList()) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** The collection this entry belongs to, or null. */
     var collectionId by mutableStateOf<String?>(null)
@@ -88,8 +88,9 @@ class EntryEditorViewModel(
     private var savedRevision = 0
     private var autosave: Job? = null
 
-    // One save at a time, so a second save finds the entry the first one created.
-    private val saving = Mutex()
+    // One save at a time, so a second save finds the entry the first one created. Shared with the
+    // attachments, so that removing a photo waits for a save that is storing it.
+    private val saving = attachmentEditor.writes
 
     init {
         // A new entry that was already saved is remembered if Android recreates the process.
@@ -131,7 +132,11 @@ class EntryEditorViewModel(
         onEdited()
     }
 
-    fun onRemovePhoto(id: String) = withAttachments { attachmentEditor.remove(id) }
+    fun onRemovePhoto(id: String) {
+        // Outlives the editor, so that leaving right away cannot keep the file but drop the photo.
+        saves.launch { attachmentEditor.remove(id) }
+        onEdited()
+    }
 
     fun onCollectionChange(id: String?) {
         if (id == collectionId) return
@@ -151,8 +156,10 @@ class EntryEditorViewModel(
 
     private fun withAttachments(block: suspend () -> Unit) {
         viewModelScope.launch {
+            val before = attachments.value.images
             block()
-            onEdited() // attachments count toward a meaningful entry, so save
+            // Attachments count toward a meaningful entry, so save; a cancelled picker changed nothing.
+            if (attachments.value.images != before) onEdited()
         }
     }
 
@@ -175,7 +182,14 @@ class EntryEditorViewModel(
         _uiState.update { it.copy(phase = Phase.Loading) }
         viewModelScope.launch {
             val result = try {
-                getEntryById(id)
+                getEntryById(id).also {
+                    // Before the editor opens: a save with tags or photos not loaded yet would take
+                    // them for removed.
+                    if (it is DomainResult.Success) {
+                        attachmentEditor.load(id)
+                        tagEditor.load(id)
+                    }
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -205,8 +219,6 @@ class EntryEditorViewModel(
             )
         }
         collectionId = entry.collectionId
-        viewModelScope.launch { attachmentEditor.load(entry.id) }
-        viewModelScope.launch { tagEditor.load(entry.id) }
     }
 
     private fun onEdited() {
@@ -262,7 +274,12 @@ class EntryEditorViewModel(
             _uiState.update { it.copy(saveState = if (isEmpty) SaveState.Empty else SaveState.Failed) }
             return false
         }
-        // The entry row now exists. A brand-new entry already stored its images in the same
+        // The entry row now exists, and is remembered before anything else can fail: a retry that did
+        // not know about it would create the entry a second time.
+        stored = result.value
+        storedDocument = document
+        savedState[KEY_ENTRY_ID] = result.value.id
+        // A brand-new entry already stored its images in the same
         // transaction, so it just adopts them; an edited one applies its additions, captions, order
         // and removals.
         try {
@@ -274,10 +291,7 @@ class EntryEditorViewModel(
             _uiState.update { it.copy(saveState = SaveState.Failed) }
             return false
         }
-        stored = result.value
-        storedDocument = document
         savedRevision = saveRevision
-        savedState[KEY_ENTRY_ID] = result.value.id
         // Text typed while saving is still waiting for its own save.
         _uiState.update { it.copy(saveState = if (revision == saveRevision) SaveState.Saved else SaveState.Unsaved) }
         return true

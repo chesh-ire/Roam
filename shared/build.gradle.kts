@@ -59,6 +59,9 @@ compose.desktop {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi)
             packageName = "Roam"
             packageVersion = "1.0.0"
+            // From :shared:suggestRuntimeModules. The bundled runtime has only what is listed, and
+            // without java.sql the packaged app cannot open its database.
+            modules("java.instrument", "java.prefs", "java.sql", "jdk.unsupported")
         }
     }
 }

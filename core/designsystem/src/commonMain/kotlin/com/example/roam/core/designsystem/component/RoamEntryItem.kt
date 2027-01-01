@@ -16,6 +16,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.roam.core.designsystem.theme.RoamTheme
@@ -58,7 +60,11 @@ fun RoamEntryItem(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (pinned) {
-                            Box(Modifier.size(PinDotSize).clip(CircleShape).background(RoamTheme.colors.secondary))
+                            val isSaid = meta == null || "Pinned" in meta
+                            Box(
+                                Modifier.size(PinDotSize).clip(CircleShape).background(RoamTheme.colors.secondary)
+                                    .semantics { if (!isSaid) contentDescription = "Pinned" },
+                            )
                         }
                         Text(
                             text = meta ?: "Pinned",

@@ -1,10 +1,14 @@
 package com.example.roam.feature.journal.detail
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -25,7 +29,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -36,15 +42,10 @@ import com.example.roam.core.designsystem.component.RoamButton
 import com.example.roam.core.designsystem.component.RoamButtonStyle
 import com.example.roam.core.designsystem.component.RoamDivider
 import com.example.roam.core.designsystem.component.RoamDividerStyle
-import com.example.roam.core.designsystem.theme.RoamTheme
-import com.example.roam.core.domain.richtext.RichTextDecodeResult
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.Role
 import com.example.roam.core.designsystem.component.RoamImage
 import com.example.roam.core.designsystem.component.RoamTag
+import com.example.roam.core.designsystem.theme.RoamTheme
+import com.example.roam.core.domain.richtext.RichTextDecodeResult
 import com.example.roam.feature.journal.attachment.ImageViewer
 import com.example.roam.feature.journal.editor.PageWidth
 import com.example.roam.feature.journal.editor.UnreadableText
@@ -151,7 +152,7 @@ internal fun EntryPage(
                     }
                 }
                 if (entry.tags.isNotEmpty()) {
-                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm), verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
                         entry.tags.forEach { tag -> RoamTag(label = tag.name, onClick = { onOpenTag(tag.id) }) }
                     }
                 }
@@ -192,7 +193,7 @@ internal fun EntryPage(
             )
         }
         RoamDivider()
-        Row(Modifier.padding(spacing.sm), horizontalArrangement = Arrangement.spacedBy(spacing.md)) {
+        FlowRow(Modifier.padding(spacing.sm), horizontalArrangement = Arrangement.spacedBy(spacing.md)) {
             RoamButton("Edit", onEdit, style = RoamButtonStyle.Secondary, enabled = !isBusy)
             RoamButton(
                 text = if (entry.isPinned) "Unpin" else "Pin",
@@ -225,7 +226,7 @@ private fun CollectionPicker(
         onDismissRequest = onDismiss,
         title = { Text("Move to collection", style = RoamTheme.typography.title) },
         text = {
-            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(RoamTheme.spacing.sm), verticalArrangement = Arrangement.spacedBy(RoamTheme.spacing.sm)) {
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(RoamTheme.spacing.sm)) {
                 RoamTag(label = "None", selected = currentId == null, onClick = { onPick(null) })
                 collections.forEach { collection ->
                     RoamTag(label = collection.name, selected = collection.id == currentId, onClick = { onPick(collection.id) })
@@ -260,7 +261,7 @@ private fun EntryPhoto(photo: DetailPhoto, onOpen: () -> Unit) {
                 .fillMaxWidth()
                 .aspectRatio(4f / 3f)
                 .clip(RoamTheme.shapes.md)
-                .clickable(role = Role.Button, onClick = onOpen),
+                .clickable(onClickLabel = "View larger", role = Role.Button, onClick = onOpen),
         )
         if (photo.caption != null) {
             Text(photo.caption, style = RoamTheme.typography.caption, color = RoamTheme.colors.textSecondary)

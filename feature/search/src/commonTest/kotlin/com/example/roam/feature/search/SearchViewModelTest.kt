@@ -14,7 +14,6 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 
@@ -122,5 +121,20 @@ class SearchViewModelTest {
         fake.put("a", "Tide")
         advanceUntilIdle()
         assertEquals(listOf("a"), (vm.uiState.value.results as LoadState.Ready).value.map { it.id })
+    }
+
+    @Test
+    fun `nothing found is never claimed before the search has run`() = runTest(dispatcher) {
+        fake.put("a", "Tide")
+        fake.searchDelayMillis = 500
+        val vm = open()
+        val states = mutableListOf<SearchUiState>()
+        backgroundScope.launch { vm.uiState.collect { states += it } }
+        advanceUntilIdle()
+
+        vm.onQueryChange("tide")
+        advanceUntilIdle()
+        val claims = states.filter { !it.isResting && (it.results as? LoadState.Ready)?.value?.isEmpty() == true }
+        assertEquals(emptyList(), claims)
     }
 }

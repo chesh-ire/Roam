@@ -37,7 +37,9 @@ val dataModule: Module = module {
     single<TagRepository> { SqlTagRepository(get(), get<CoroutineDispatcher>(DatabaseDispatcher)) }
     single<SearchHistoryRepository> { SqlSearchHistoryRepository(get(), get<CoroutineDispatcher>(DatabaseDispatcher), get()) }
     single<JournalExporter> {
-        ZipJournalExporter(get(), get(), get(), get(), get(), get(), get(), get<CoroutineDispatcher>(DatabaseDispatcher))
+        // Not the database dispatcher: the repositories switch to it themselves, and holding it while
+        // writing gigabytes of media would stall every other query, including autosave.
+        ZipJournalExporter(get(), get(), get(), get(), get(), get(), get(), Dispatchers.IO)
     }
     single<JournalImporter> {
         ZipJournalImporter(get(), get(), get(), get<CoroutineDispatcher>(DatabaseDispatcher))

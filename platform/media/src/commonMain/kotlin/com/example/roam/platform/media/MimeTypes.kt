@@ -10,3 +10,15 @@ fun imageExtensionFor(mimeType: String?): String = when (mimeType?.lowercase()) 
     "image/tiff" -> "tiff"
     else -> "jpg"
 }
+
+/** The MIME type of a known image [extension], or null. */
+fun imageMimeTypeFor(extension: String): String? = when (extension.lowercase()) {
+    "jpg", "jpeg" -> "image/jpeg"
+    "png" -> "image/png"
+    "gif" -> "image/gif"
+    "webp" -> "image/webp"
+    "heic", "heif" -> "image/heic"
+    "bmp" -> "image/bmp"
+    "tif", "tiff" -> "image/tiff"
+    else -> null
+}

@@ -5,6 +5,8 @@ import android.content.pm.PackageManager
 import androidx.activity.result.contract.ActivityResultContracts.TakePicture
 import androidx.core.content.FileProvider
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Captures a photo through the system camera app with [TakePicture]. The app declares no camera
@@ -16,14 +18,16 @@ internal class AndroidCameraCapture(private val context: Context) : CameraCaptur
         get() = context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
 
     override suspend fun capturePhoto(): PickedImage? {
-        val activity = MediaHost.activity ?: throw NoActivityException()
         if (!isAvailable) return null
 
-        val directory = File(context.cacheDir, "camera").apply { mkdirs() }
-        val file = File.createTempFile("capture", ".jpg", directory)
+        val file = withContext(Dispatchers.IO) {
+            val directory = File(context.cacheDir, "camera").apply { mkdirs() }
+            directory.listFiles()?.forEach { it.delete() } // earlier captures were copied or abandoned
+            File.createTempFile("capture", ".jpg", directory)
+        }
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
         return try {
-            if (activity.awaitResult(registryKey("capture"), TakePicture(), uri)) {
+            if (awaitResult(registryKey("capture"), TakePicture(), uri)) {
                 PickedImage(file.absolutePath, "image/jpeg", "jpg")
             } else {
                 file.delete()
@@ -31,7 +35,7 @@ internal class AndroidCameraCapture(private val context: Context) : CameraCaptur
             }
         } catch (e: Exception) {
             file.delete()
-            if (e is NoActivityException) throw e else null
+            throw e // reported to the user, unlike a cancelled capture
         }
     }
 }

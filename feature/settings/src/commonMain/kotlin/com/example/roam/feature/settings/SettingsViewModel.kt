@@ -25,9 +25,7 @@ import com.example.roam.platform.media.ArchivePicker
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -143,12 +141,15 @@ class SettingsViewModel(
         viewModelScope.launch {
             val result = runCatchingOrNull { exportJournal.invoke() } ?: run { setExport(ExportState.Failed); return@launch }
             if (result.isEmpty) {
+                discard(result)
                 setExport(ExportState.Empty)
                 return@launch
             }
             val outcome = runCatchingOrNull {
                 documentExporter.share(fileStorage.absolutePath(result.archiveRelativePath), ARCHIVE_NAME, ZIP_MIME)
-            } ?: run { setExport(ExportState.Failed); return@launch }
+            } ?: ExportOutcome.Unavailable
+            // Once shared, the receiving app may still be reading it; the next export clears it.
+            if (outcome != ExportOutcome.Shared) discard(result)
             setExport(
                 when (outcome) {
                     ExportOutcome.Shared -> ExportState.Shared(result)
@@ -157,6 +158,11 @@ class SettingsViewModel(
                 },
             )
         }
+    }
+
+    /** Deletes an archive nobody received: it is a second copy of the whole journal. */
+    private suspend fun discard(result: ExportResult) {
+        runCatchingOrNull { fileStorage.delete(result.archiveRelativePath) }
     }
 
     fun dismissExportStatus() = setExport(ExportState.Idle)
@@ -168,9 +174,16 @@ class SettingsViewModel(
         if (transient.value.import == ImportState.Preparing || transient.value.import == ImportState.Restoring) return
         setImport(ImportState.Preparing)
         viewModelScope.launch {
-            val path = runCatchingOrNull { archivePicker.pickArchive() }
+            val path = try {
+                archivePicker.pickArchive()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                setImport(ImportState.Failed) // the picker could not open, or the file not be copied
+                return@launch
+            }
             if (path == null) {
-                setImport(ImportState.Idle) // cancelled or unavailable
+                setImport(ImportState.Idle) // cancelled
                 return@launch
             }
             when (val inspection = runCatchingOrNull { inspectImport(path) }) {

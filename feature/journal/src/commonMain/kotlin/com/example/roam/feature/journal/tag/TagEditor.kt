@@ -1,5 +1,6 @@
 package com.example.roam.feature.journal.tag
 
+import com.example.roam.core.domain.DomainResult
 import com.example.roam.core.domain.model.Tag
 import com.example.roam.core.domain.repository.TagRepository
 import com.example.roam.core.domain.usecase.AddTagToEntry
@@ -40,13 +41,24 @@ class TagEditor(
 
     fun remove(normalized: String) = _state.update { it.filterNot { chip -> chip.normalized == normalized } }
 
-    /** Applies the editor's tags to [entryId]: adds the new ones and removes those taken off. */
+    /**
+     * Applies the editor's tags to [entryId]: adds the new ones and removes those taken off. Tags the
+     * user adds or removes meanwhile are left for the next save.
+     */
     suspend fun persist(entryId: String) {
         val stored = tags.observeForEntry(entryId).first()
         val current = _state.value
-        current.filterNot { it.persisted }.forEach { addTag(entryId, it.name) }
+        val saved = stored.associateByTo(mutableMapOf()) { it.normalizedName }
+        current.filterNot { it.normalized in saved }.forEach { chip ->
+            (addTag(entryId, chip.name) as? DomainResult.Success)?.let { saved[chip.normalized] = it.value }
+        }
         stored.filter { row -> current.none { it.normalized == row.normalizedName } }
             .forEach { removeTag(entryId, it.id) }
-        load(entryId)
+        _state.update { chips ->
+            chips.map { chip ->
+                // A new tag may have matched an existing one that is written differently.
+                saved[chip.normalized]?.let { TagChip(it.name, it.normalizedName, it.id, persisted = true) } ?: chip
+            }
+        }
     }
 }

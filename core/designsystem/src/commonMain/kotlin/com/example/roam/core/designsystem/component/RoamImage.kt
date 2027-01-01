@@ -48,7 +48,7 @@ private fun Placeholder(modifier: Modifier) {
 @Composable
 private fun MissingImage(modifier: Modifier) {
     Box(modifier.imageSurface(), contentAlignment = Alignment.Center) {
-        Text("Photo unavailable", style = RoamTheme.typography.caption, color = RoamTheme.colors.textDisabled)
+        Text("Photo unavailable", style = RoamTheme.typography.caption, color = RoamTheme.colors.textPrimary)
     }
 }
 

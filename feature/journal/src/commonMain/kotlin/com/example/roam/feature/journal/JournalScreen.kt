@@ -19,6 +19,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.roam.core.common.LoadState
@@ -53,7 +55,7 @@ fun JournalScreen(
 ) {
     when (uiState) {
         LoadState.Loading -> Unit
-        LoadState.Failed -> MessageScreen("Journal", "Your journal couldn't be opened.", modifier)
+        LoadState.Failed -> MessageScreen("Journal", "Your journal couldn't be opened. Close Roam and open it again.", modifier)
         is LoadState.Ready ->
             if (uiState.value.isEmpty()) {
                 EmptyJournal(onCapture, modifier)
@@ -101,7 +103,7 @@ private fun Header(onCapture: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(
             text = "Journal",
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).semantics { heading() },
             style = RoamTheme.typography.display,
             color = RoamTheme.colors.textPrimary,
         )

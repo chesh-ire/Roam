@@ -20,10 +20,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.roam.core.common.LoadState
@@ -46,8 +48,8 @@ fun TagsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val spacing = RoamTheme.spacing
-    var editing by remember { mutableStateOf<TagItem?>(null) }
-    var creating by remember { mutableStateOf(false) }
+    var editingId by rememberSaveable { mutableStateOf<String?>(null) }
+    var creating by rememberSaveable { mutableStateOf(false) }
 
     Box(modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), contentAlignment = Alignment.TopCenter) {
         Column(
@@ -56,12 +58,12 @@ fun TagsScreen(
             verticalArrangement = Arrangement.spacedBy(spacing.lg),
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Tags", Modifier.weight(1f), style = RoamTheme.typography.display, color = RoamTheme.colors.textPrimary)
+                Text("Tags", Modifier.weight(1f).semantics { heading() }, style = RoamTheme.typography.display, color = RoamTheme.colors.textPrimary)
                 RoamButton("New tag", { creating = true }, style = RoamButtonStyle.Quiet)
             }
             when (val tags = uiState.tags) {
                 LoadState.Loading -> Unit
-                LoadState.Failed -> Text("Your tags couldn't be opened.", style = RoamTheme.typography.body)
+                LoadState.Failed -> Text("Your tags couldn't be opened. Go back and try again.", style = RoamTheme.typography.body)
                 is LoadState.Ready ->
                     if (tags.value.isEmpty()) {
                         RoamEmptyState(
@@ -70,9 +72,9 @@ fun TagsScreen(
                             action = { RoamButton("New tag", { creating = true }) },
                         )
                     } else {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm), verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
                             tags.value.forEach { tag ->
-                                RoamTag(label = tag.name, onClick = { onOpenTag(tag.id) }, onRemove = { editing = tag })
+                                RoamTag(label = tag.name, onClick = { onOpenTag(tag.id) }, onRemove = { editingId = tag.id }, onRemoveLabel = "Edit ${tag.name}")
                             }
                         }
                         Text("Tap a tag to see its entries; tap × to rename or delete.", style = RoamTheme.typography.caption, color = RoamTheme.colors.textSecondary)
@@ -82,22 +84,22 @@ fun TagsScreen(
     }
 
     if (creating) {
-        TagNameDialog("New tag", "", uiState.error, onConfirm = { viewModel.create(it); creating = false }, onDismiss = { creating = false })
+        TagNameDialog("New tag", "", uiState.error, onConfirm = { viewModel.create(it) { creating = false } }, onDismiss = { creating = false; viewModel.clearError() })
     }
-    editing?.let { tag ->
+    (uiState.tags as? LoadState.Ready)?.value?.find { it.id == editingId }?.let { tag ->
         TagEditDialog(
             tag = tag,
             error = uiState.error,
-            onRename = { viewModel.rename(tag.id, it); editing = null },
-            onDelete = { viewModel.delete(tag.id); editing = null },
-            onDismiss = { editing = null },
+            onRename = { viewModel.rename(tag.id, it) { editingId = null } },
+            onDelete = { viewModel.delete(tag.id) { editingId = null } },
+            onDismiss = { editingId = null; viewModel.clearError() },
         )
     }
 }
 
 @Composable
 private fun TagNameDialog(title: String, initial: String, error: String?, onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
-    var name by remember { mutableStateOf(initial) }
+    var name by rememberSaveable { mutableStateOf(initial) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title, style = RoamTheme.typography.title) },
@@ -110,7 +112,7 @@ private fun TagNameDialog(title: String, initial: String, error: String?, onConf
 
 @Composable
 private fun TagEditDialog(tag: TagItem, error: String?, onRename: (String) -> Unit, onDelete: () -> Unit, onDismiss: () -> Unit) {
-    var name by remember { mutableStateOf(tag.name) }
+    var name by rememberSaveable { mutableStateOf(tag.name) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Edit tag", style = RoamTheme.typography.title) },

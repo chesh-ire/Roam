@@ -2,6 +2,7 @@ package com.example.roam.feature.search
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.roam.core.common.LoadState
 import com.example.roam.core.common.asLoadState
 import com.example.roam.core.common.formatDate
 import com.example.roam.core.domain.model.Collection
@@ -19,17 +20,21 @@ import com.example.roam.core.domain.usecase.SearchCriteria
 import com.example.roam.core.domain.usecase.SearchJournal
 import com.example.roam.core.domain.usecase.SearchSort
 import com.example.roam.platform.filesystem.FileStorage
+import kotlin.coroutines.CoroutineContext
 import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -44,9 +49,11 @@ class SearchViewModel(
     private val clearSearchHistory: ClearSearchHistory,
     private val attachments: AttachmentRepository,
     private val fileStorage: FileStorage,
+    computation: CoroutineContext = Dispatchers.Default, // decoding entry text is not for the main thread
 ) : ViewModel() {
     private val criteria = MutableStateFlow(SearchCriteria())
-    private val collectionsFlow = observeCollections()
+    // The lists beside the results are conveniences: failing to read one must not end the search.
+    private val collectionsFlow = observeCollections().catch { emit(emptyList()) }
 
     // A short debounce coalesces rapid typing; flatMapLatest cancels the previous search when the
     // criteria changes, so a slow query cannot overwrite a newer one with stale results.
@@ -55,23 +62,37 @@ class SearchViewModel(
         .distinctUntilChanged()
         .flatMapLatest { criteria ->
             if (!criteria.isActive) {
-                flowOf(com.example.roam.core.common.LoadState.Ready(emptyList()))
+                flowOf(Found(criteria, LoadState.Ready(emptyList())))
             } else {
                 combine(searchJournal(criteria), attachments.observeCovers(), collectionsFlow) { entries, covers, collections ->
                     val byId = collections.associateBy { it.id }
                     entries.map { it.toResult(covers, byId) }
-                }.asLoadState()
+                }.flowOn(computation).asLoadState().map { Found(criteria, it) }
             }
         }
+
+    /** Results together with what was searched for, as they arrive some time after the criteria changes. */
+    private class Found(val criteria: SearchCriteria, val results: LoadState<List<SearchResult>>) {
+        /**
+         * What to show while [current] may not have been searched for yet: the previous entries, so
+         * that typing does not make the list flicker, but never that nothing was found.
+         */
+        fun resultsFor(current: SearchCriteria): LoadState<List<SearchResult>> = when {
+            criteria == current -> results
+            !current.isActive -> LoadState.Ready(emptyList())
+            results is LoadState.Ready && results.value.isNotEmpty() -> results
+            else -> LoadState.Loading
+        }
+    }
 
     val uiState: StateFlow<SearchUiState> = combine(
         criteria,
         results,
-        observeRecentSearches(),
+        observeRecentSearches().catch { emit(emptyList()) },
         collectionsFlow,
-        observeTags(),
-    ) { criteria, results, recents, collections, tags ->
-        SearchUiState(criteria, results, recents, collections, tags)
+        observeTags().catch { emit(emptyList()) },
+    ) { criteria, found, recents, collections, tags ->
+        SearchUiState(criteria, found.resultsFor(criteria), recents, collections, tags)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchUiState())
 
     fun onQueryChange(query: String) = criteria.update { it.copy(query = query) }

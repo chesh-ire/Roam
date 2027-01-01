@@ -2,7 +2,6 @@ package com.example.roam.feature.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.roam.core.common.LoadState
 import com.example.roam.core.common.asLoadState
 import com.example.roam.core.common.editorialDate
 import com.example.roam.core.common.formatDate
@@ -13,10 +12,13 @@ import com.example.roam.core.domain.repository.AttachmentRepository
 import com.example.roam.core.domain.richtext.summaryText
 import com.example.roam.core.domain.usecase.ObserveEntries
 import com.example.roam.platform.filesystem.FileStorage
+import kotlin.coroutines.CoroutineContext
 import kotlin.time.Clock
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
@@ -30,8 +32,10 @@ class HomeViewModel(
     attachments: AttachmentRepository,
     private val fileStorage: FileStorage,
     private val clock: Clock = Clock.System,
+    computation: CoroutineContext = Dispatchers.Default, // decoding entry text is not for the main thread
 ) : ViewModel() {
     val uiState: StateFlow<HomeUiState> = combine(observeEntries(), attachments.observeCovers(), ::toFeed)
+        .flowOn(computation)
         .asLoadState()
         .map { feed -> HomeUiState(dateLine = editorialDate(localDateOf(clock.now().toEpochMilliseconds())), feed = feed) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())

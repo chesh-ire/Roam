@@ -25,6 +25,7 @@ class RoamColorsTest {
             assertContrast("secondary", secondary, page, 3f)
             assertContrast("borderStrong", borderStrong, page, 3f)
         }
+        assertContrast("textPrimary on border", textPrimary, border, 4.5f) // "Photo unavailable"
         assertContrast("onPrimary", onPrimary, primary, 4.5f)
         assertContrast("onTertiary", onTertiary, tertiary, 4.5f)
         assertContrast("onError", onError, error, 4.5f)

@@ -14,6 +14,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
@@ -162,6 +163,8 @@ class RoamNavigationTest {
     }
 
     private fun ComposeUiTest.assertOn(message: String) {
+        // Screens read the database first, off the UI thread.
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(message).fetchSemanticsNodes().size == 1 }
         onNodeWithText(message).assertIsDisplayed()
     }
 

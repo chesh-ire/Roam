@@ -49,10 +49,17 @@ class FakeJournal {
         }
     }
 
+    /** Makes writes to collections fail, as on a full disk. */
+    var failWrites = false
+
     val collections = object : CollectionRepository {
         override suspend fun create(collection: Collection) = collectionRows.update { it + (collection.id to collection) }
-        override suspend fun update(collection: Collection) = collectionRows.update { it + (collection.id to collection) }
+        override suspend fun update(collection: Collection) {
+            if (failWrites) throw RuntimeException("disk full")
+            collectionRows.update { it + (collection.id to collection) }
+        }
         override suspend fun delete(id: String) {
+            if (failWrites) throw RuntimeException("disk full")
             collectionRows.update { it - id }
             entryRows.update { rows -> rows.mapValues { (_, e) -> if (e.collectionId == id) e.copy(collectionId = null) else e } }
         }

@@ -6,7 +6,6 @@ import com.example.roam.core.common.LoadState
 import com.example.roam.core.common.asLoadState
 import com.example.roam.core.domain.DomainError
 import com.example.roam.core.domain.DomainResult
-import com.example.roam.core.domain.model.Tag
 import com.example.roam.core.domain.usecase.CreateTag
 import com.example.roam.core.domain.usecase.DeleteTag
 import com.example.roam.core.domain.usecase.ObserveTags
@@ -41,11 +40,19 @@ class TagsViewModel(
     ) { tags, error -> TagsUiState(tags, error) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TagsUiState())
 
-    fun create(name: String) = run(createMessage) { createTag(name) }
-    fun rename(id: String, name: String) = run(renameMessage) { renameTag(id, name) }
-    fun delete(id: String) = viewModelScope.launch { deleteTag(id) }.let {}
+    // onDone is called only on success, so that a dialog stays open to show what was wrong.
+    fun create(name: String, onDone: () -> Unit = {}) = run(createMessage, onDone) { createTag(name) }
+    fun rename(id: String, name: String, onDone: () -> Unit = {}) = run(renameMessage, onDone) { renameTag(id, name) }
+    fun delete(id: String, onDone: () -> Unit = {}) = run({ "The tag couldn't be deleted. Try again." }, onDone) {
+        DomainResult.Success(deleteTag(id))
+    }
 
-    private fun run(onError: (DomainError) -> String?, block: suspend () -> DomainResult<Tag>) {
+    /** Forgets the last error, so that the next dialog does not open with it. */
+    fun clearError() {
+        errors.value = null
+    }
+
+    private fun run(onError: (DomainError?) -> String, onDone: () -> Unit, block: suspend () -> DomainResult<*>) {
         errors.value = null
         viewModelScope.launch {
             val result = try {
@@ -55,14 +62,14 @@ class TagsViewModel(
             } catch (_: Exception) {
                 null
             }
-            if (result is DomainResult.Failure) errors.value = onError(result.error)
+            if (result is DomainResult.Success) onDone() else errors.value = onError((result as? DomainResult.Failure)?.error)
         }
     }
 
-    private val createMessage = { error: DomainError ->
+    private val createMessage = { error: DomainError? ->
         if (error == DomainError.BlankName) "A tag needs a name." else "The tag couldn't be created."
     }
-    private val renameMessage = { error: DomainError ->
+    private val renameMessage = { error: DomainError? ->
         when (error) {
             DomainError.BlankName -> "A tag needs a name."
             DomainError.DuplicateName -> "A tag with that name already exists."

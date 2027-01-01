@@ -21,24 +21,29 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.roam.core.common.LoadState
+import com.example.roam.core.designsystem.component.MessageScreen
 import com.example.roam.core.designsystem.component.RoamButton
 import com.example.roam.core.designsystem.component.RoamButtonStyle
 import com.example.roam.core.designsystem.component.RoamEmptyState
 import com.example.roam.core.designsystem.component.RoamImage
+import com.example.roam.core.designsystem.component.pointerCursor
 import com.example.roam.core.designsystem.theme.CollectionCellMinWidth
 import com.example.roam.core.designsystem.theme.LocalWindowSizeClass
-import com.example.roam.core.designsystem.theme.WindowSizeClass
 import com.example.roam.core.designsystem.theme.RoamTheme
+import com.example.roam.core.designsystem.theme.WindowSizeClass
 import org.koin.compose.viewmodel.koinViewModel
 
 // One comfortable column on phones and half-screen windows; a wider track on desktop lets the
@@ -54,12 +59,12 @@ fun CollectionsScreen(
     viewModel: CollectionsViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    var isCreating by remember { mutableStateOf(false) }
+    var isCreating by rememberSaveable { mutableStateOf(false) }
 
     Box(modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), contentAlignment = Alignment.TopCenter) {
         when (val state = uiState.collections) {
             LoadState.Loading -> Unit
-            LoadState.Failed -> Text("Your collections couldn't be opened.", style = RoamTheme.typography.body)
+            LoadState.Failed -> MessageScreen("Collections", "Your collections couldn't be opened. Close Roam and open it again.")
             is LoadState.Ready -> CollectionList(
                 collections = state.value,
                 onOpenCollection = onOpenCollection,
@@ -76,7 +81,7 @@ fun CollectionsScreen(
             initialDescription = "",
             errorText = uiState.nameError,
             onConfirm = { name, description -> viewModel.create(name, description) { isCreating = false } },
-            onDismiss = { isCreating = false },
+            onDismiss = { isCreating = false; viewModel.clearError() },
         )
     }
 }
@@ -103,7 +108,7 @@ private fun CollectionList(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = "Collections",
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).semantics { heading() },
                     style = RoamTheme.typography.display,
                     color = RoamTheme.colors.textPrimary,
                 )
@@ -131,7 +136,7 @@ private fun CollectionList(
 private fun CollectionCardItem(collection: CollectionCard, onClick: () -> Unit) {
     val spacing = RoamTheme.spacing
     Column(
-        modifier = Modifier.fillMaxWidth().clip(RoamTheme.shapes.md).clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth().clip(RoamTheme.shapes.md).pointerCursor().clickable(role = Role.Button, onClick = onClick),
         verticalArrangement = Arrangement.spacedBy(spacing.sm),
     ) {
         // Image-led: a wide cover sits above the title when the collection has one. The 16:9 ratio

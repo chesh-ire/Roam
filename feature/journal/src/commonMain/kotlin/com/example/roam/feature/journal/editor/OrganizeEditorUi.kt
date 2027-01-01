@@ -40,7 +40,7 @@ internal fun OrganizeEditorUi(
 
         if (collections.isNotEmpty()) {
             Text("Collection", style = RoamTheme.typography.label, color = RoamTheme.colors.textSecondary)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm), verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
                 RoamTag(
                     label = "None",
                     selected = collectionId == null,
@@ -58,7 +58,7 @@ internal fun OrganizeEditorUi(
 
         Text("Tags", style = RoamTheme.typography.label, color = RoamTheme.colors.textSecondary)
         if (tags.isNotEmpty()) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm), verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
                 tags.forEach { tag ->
                     RoamTag(label = tag.name, onRemove = { onRemoveTag(tag.normalized) })
                 }

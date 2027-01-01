@@ -18,10 +18,10 @@ import com.example.roam.core.domain.usecase.RecordSearch
 import com.example.roam.core.domain.usecase.SearchCriteria
 import com.example.roam.core.domain.usecase.SearchJournal
 import com.example.roam.platform.filesystem.FileStorage
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 
@@ -107,7 +107,7 @@ class FakeSearch {
 
     fun viewModel() = SearchViewModel(
         SearchJournal(entries), ObserveRecentSearches(historyRepo), ObserveCollections(collections), ObserveTags(tags),
-        RecordSearch(historyRepo), ClearSearchHistory(historyRepo), attachments, fileStorage,
+        RecordSearch(historyRepo), ClearSearchHistory(historyRepo), attachments, fileStorage, Dispatchers.Main,
     )
 
     fun put(id: String, title: String) = entryRows.update {

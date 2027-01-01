@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -67,7 +68,11 @@ fun RoamTextField(
         onValueChange = onValueChange,
         modifier = modifier
             .fillMaxWidth()
-            .semantics { if (isError) error(supportingText ?: "Invalid input") },
+            .semantics {
+                if (isError) error(supportingText ?: "Invalid input")
+                // Without a label the placeholder is the field's only name, and it goes once text is entered.
+                if (label == null && placeholder != null && value.isNotEmpty()) contentDescription = placeholder
+            },
         enabled = enabled,
         readOnly = readOnly,
         textStyle = textStyle.copy(color = if (enabled) colors.textPrimary else colors.textDisabled),

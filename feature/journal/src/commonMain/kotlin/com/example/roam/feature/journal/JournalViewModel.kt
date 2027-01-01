@@ -8,14 +8,17 @@ import com.example.roam.core.common.localDateOf
 import com.example.roam.core.common.relativeDateLabel
 import com.example.roam.core.domain.model.JournalEntry
 import com.example.roam.core.domain.model.label
-import com.example.roam.core.domain.richtext.summaryText
 import com.example.roam.core.domain.preferences.PreferencesRepository
+import com.example.roam.core.domain.richtext.summaryText
 import com.example.roam.core.domain.usecase.ObserveEntries
 import com.example.roam.core.domain.usecase.SearchSort
+import kotlin.coroutines.CoroutineContext
 import kotlin.time.Clock
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
@@ -38,30 +41,33 @@ data class EntrySummary(
 /**
  * The journal as a chronological archive: entries newest first, grouped by their local calendar
  * date. [ObserveEntries] keeps it live, so creating, editing, pinning or deleting refreshes it.
+ *
+ * @param computation where the timeline is built. Decoding the text of every entry takes long enough
+ * in a big journal to drop frames on the main thread.
  */
 class JournalViewModel(
     observeEntries: ObserveEntries,
     preferences: PreferencesRepository,
     private val clock: Clock = Clock.System,
+    computation: CoroutineContext = Dispatchers.Default,
 ) : ViewModel() {
     val uiState: StateFlow<LoadState<List<TimelineSection>>> =
         combine(observeEntries(), preferences.preferences) { entries, prefs -> toTimeline(entries, prefs.journalSort) }
+            .flowOn(computation)
             .asLoadState()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LoadState.Loading)
 
     private fun toTimeline(entries: List<JournalEntry>, sort: SearchSort): List<TimelineSection> {
         val today = localDateOf(clock.now().toEpochMilliseconds())
-        // Apply the user's default order; pinned entries still lead within each day.
-        val ordered = entries.sortedWith(
-            compareByDescending<JournalEntry> { it.isPinned }.thenComparator { a, b -> sort.compare(a, b) },
-        )
-        return ordered
+        // Days follow the user's default order. Pinned entries lead within their day only: an old
+        // pinned entry must not pull its whole day above today.
+        return entries.sortedWith { a, b -> sort.compare(a, b) }
             .groupBy { localDateOf(it.createdAt) }
             .map { (date, dayEntries) ->
                 TimelineSection(
                     key = date.toString(),
                     label = relativeDateLabel(date, today),
-                    entries = dayEntries.map { it.toSummary() },
+                    entries = dayEntries.sortedByDescending { it.isPinned }.map { it.toSummary() },
                 )
             }
     }

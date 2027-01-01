@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.roam.core.designsystem.component.hoverFocusHighlight
 import com.example.roam.core.designsystem.component.pointerCursor
@@ -227,6 +228,7 @@ private fun CompactNavItem(label: String, selected: Boolean, onClick: () -> Unit
             style = MaterialTheme.typography.labelMedium,
             color = itemColor(selected),
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis, // large text on a narrow phone
             textAlign = TextAlign.Center,
         )
         SelectionMarker(selected, Modifier.size(width = RoamTheme.spacing.md, height = MarkerThickness))

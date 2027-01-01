@@ -29,7 +29,7 @@ class CollectionDetailViewModelTest {
         Dispatchers.setMain(dispatcher)
         val vm = CollectionDetailViewModel(
             id, journal.collections, journal.entries, journal.attachments, journal.fileStorage,
-            journal.updateCollection, journal.deleteCollection, journal.assign,
+            journal.updateCollection, journal.deleteCollection, journal.assign, dispatcher,
         )
         backgroundScope.launch { vm.uiState.collect {} }
         return vm
@@ -80,6 +80,36 @@ class CollectionDetailViewModelTest {
         vm.edit("Porto", "Riverside")
         advanceUntilIdle()
         assertEquals("Porto", journal.collectionRows.value.getValue(id).name)
+    }
+
+    @Test
+    fun `the edit dialog closes only once the change is saved`() = runTest(dispatcher) {
+        val vm = open(collectionId())
+        advanceUntilIdle()
+        var saved = 0
+        vm.edit("  ", null) { saved++ }
+        advanceUntilIdle()
+        assertEquals(0, saved)
+
+        vm.clearNameError()
+        advanceUntilIdle()
+        assertEquals(null, vm.uiState.value.nameError) // not shown again when the dialog reopens
+        vm.edit("Porto", null) { saved++ }
+        advanceUntilIdle()
+        assertEquals(1, saved)
+    }
+
+    @Test
+    fun `a failed deletion is reported and the collection stays`() = runTest(dispatcher) {
+        val id = collectionId()
+        val vm = open(id)
+        advanceUntilIdle()
+        journal.failWrites = true
+        vm.delete()
+        advanceUntilIdle()
+        assertTrue(!vm.uiState.value.isDeleted)
+        assertEquals("The collection couldn't be deleted. Try again.", vm.uiState.value.error)
+        assertTrue(id in journal.collectionRows.value)
     }
 
     @Test

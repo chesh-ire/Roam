@@ -29,7 +29,7 @@ class JournalTimelineTest {
 
     private fun TestScope.open(): JournalViewModel {
         Dispatchers.setMain(dispatcher)
-        val vm = JournalViewModel(journal.observeEntries, FakePreferences(), journal.clock)
+        val vm = JournalViewModel(journal.observeEntries, FakePreferences(), journal.clock, dispatcher)
         backgroundScope.launch { vm.uiState.collect {} }
         return vm
     }
@@ -64,6 +64,13 @@ class JournalTimelineTest {
         assertEquals(listOf("pinned", "plain"), entries.map { it.title })
         assertTrue(entries.first().pinned)
         assertTrue(!entries[1].pinned)
+    }
+
+    @Test
+    fun `an old pinned entry does not move its day above newer ones`() = runTest(dispatcher) {
+        journal.seed("today", createdAt = journal.now - 1_000)
+        journal.seed("pinned", createdAt = journal.now - day, isPinned = true)
+        assertEquals(listOf("Today", "Yesterday"), open().sections().map { it.label })
     }
 
     @Test

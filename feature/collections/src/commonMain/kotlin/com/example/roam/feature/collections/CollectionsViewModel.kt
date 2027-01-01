@@ -69,6 +69,11 @@ class CollectionsViewModel(
         }
     }
 
+    /** Forgets a rejected name, so that the next dialog does not open with its error. */
+    fun clearError() {
+        errors.value = null
+    }
+
     private fun toCards(collections: List<Collection>, counts: Map<String, Int>, covers: Map<String, String>) =
         collections.map { collection ->
             CollectionCard(

@@ -27,8 +27,9 @@ internal class IosFileStorage : FileStorage {
     override suspend fun write(relativePath: String, bytes: ByteArray) = withContext(Dispatchers.Default) {
         val path = absolutePath(relativePath)
         ensureParent(path)
-        bytes.toNSData().writeToFile(path, atomically = true)
-        Unit
+        if (!bytes.toNSData().writeToFile(path, atomically = true)) {
+            throw MediaImportException("Could not write $relativePath") // e.g. the disk is full
+        }
     }
 
     override suspend fun read(relativePath: String): ByteArray? = withContext(Dispatchers.Default) {
@@ -83,9 +84,9 @@ internal class IosFileStorage : FileStorage {
 }
 
 @OptIn(ExperimentalForeignApi::class)
-private fun ByteArray.toNSData(): NSData = usePinned { pinned ->
-    NSData.create(bytes = pinned.addressOf(0), length = size.toULong())
-}
+private fun ByteArray.toNSData(): NSData =
+    if (isEmpty()) NSData() // an empty array has no first element to point to
+    else usePinned { pinned -> NSData.create(bytes = pinned.addressOf(0), length = size.toULong()) }
 
 @OptIn(ExperimentalForeignApi::class)
 private fun NSData.toByteArray(): ByteArray {

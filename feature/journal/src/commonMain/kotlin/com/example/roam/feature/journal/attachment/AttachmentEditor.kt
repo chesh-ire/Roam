@@ -11,13 +11,19 @@ import com.example.roam.platform.media.ImagePicker
 import com.example.roam.platform.media.PickedImage
 import kotlin.time.Clock
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 private const val MEDIA_DIRECTORY = "media"
-private const val MAX_IMAGES = 20
+internal const val MAX_IMAGES = 20
 
 /** One image in the editor. [persisted] is true once it has a row in the database. */
 data class DraftAttachment(
@@ -43,6 +49,9 @@ data class AttachmentsState(
  * immediately, so a picker URI expiring later cannot lose a photo. Metadata is written through
  * [AttachmentRepository]; files are only deleted once their database row is gone, so there are no
  * orphaned references.
+ *
+ * An image keeps the same id from import to storage, and saving only ever marks images as persisted.
+ * So whatever the user changes while a save is running stays, and the next save picks it up.
  */
 class AttachmentEditor(
     private val imagePicker: ImagePicker,
@@ -54,6 +63,12 @@ class AttachmentEditor(
 ) {
     private val _state = MutableStateFlow(AttachmentsState())
     val state: StateFlow<AttachmentsState> = _state.asStateFlow()
+
+    /**
+     * Held while the entry is being saved, and by [remove]. Otherwise a photo removed during a save
+     * could lose its file just before the save stores a row that points to it.
+     */
+    val writes = Mutex()
 
     val isCameraAvailable: Boolean get() = cameraCapture.isAvailable
 
@@ -68,23 +83,28 @@ class AttachmentEditor(
     suspend fun capture() = import { listOfNotNull(cameraCapture.capturePhoto()) }
 
     private suspend fun import(pick: suspend () -> List<PickedImage>) {
-        if (_state.value.images.size >= MAX_IMAGES) return
+        val room = MAX_IMAGES - _state.value.images.size
+        if (room <= 0 || _state.value.isWorking) return
         _state.update { it.copy(isWorking = true, importFailed = false) }
-        val picked = try {
-            pick()
+        val imported = mutableListOf<DraftAttachment>()
+        try {
+            val picked = pick()
+            // Copy each selection; a single bad file is skipped and reported, the rest are kept.
+            for (image in picked.take(room)) {
+                currentCoroutineContext().ensureActive()
+                // One copy always runs to its end: cancelled midway, it could finish without telling
+                // us the path, and the file would be lost in storage.
+                withContext(NonCancellable) { copyIntoStorage(image) }?.let(imported::add)
+            }
+            currentCoroutineContext().ensureActive()
+            _state.update { it.copy(images = it.images + imported, importFailed = imported.size < picked.size) }
         } catch (e: CancellationException) {
+            withContext(NonCancellable) { imported.forEach { fileStorage.delete(it.relativePath) } }
             throw e
         } catch (_: Exception) {
-            emptyList() // treat a picker error as a cancellation
-        }
-        // Copy each selection; a single bad file is skipped and reported, the rest are kept.
-        val imported = picked.mapNotNull { copyIntoStorage(it) }
-        _state.update {
-            it.copy(
-                images = (it.images + imported).take(MAX_IMAGES),
-                isWorking = false,
-                importFailed = imported.size < picked.size,
-            )
+            _state.update { it.copy(importFailed = true) } // the picker or camera could not be opened
+        } finally {
+            _state.update { it.copy(isWorking = false) }
         }
     }
 
@@ -113,59 +133,68 @@ class AttachmentEditor(
         state.copy(images = images)
     }
 
-    /** Removes an image. A persisted image's file is deleted only after its database row is gone. */
+    /**
+     * Removes an image at once from the editor, then from storage: its file is deleted only after its
+     * database row is gone. If the row cannot be deleted the image comes back.
+     */
     suspend fun remove(id: String) {
-        val image = _state.value.images.find { it.id == id } ?: return
+        val index = _state.value.images.indexOfFirst { it.id == id }
+        if (index < 0) return
+        val image = _state.value.images[index]
         _state.update { it.copy(images = it.images.filterNot { image -> image.id == id }) }
-        if (image.persisted) {
-            attachments.delete(image.id)
+        writes.withLock {
+            try {
+                // Also for an image not marked as persisted: a save may have stored it just now.
+                attachments.delete(id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _state.update { state ->
+                    state.copy(images = state.images.toMutableList().apply { add(index.coerceAtMost(size), image) })
+                }
+                return
+            }
+            fileStorage.delete(image.relativePath)
         }
-        fileStorage.delete(image.relativePath)
     }
 
     /** New images as [NewAttachment]s, so a new entry can store them in one transaction with itself. */
     fun asNewAttachments(): List<NewAttachment> =
-        _state.value.images.map { NewAttachment(it.relativePath, it.mimeType, it.caption.ifBlank { null }) }
+        _state.value.images.map { NewAttachment(it.relativePath, it.mimeType, it.caption.ifBlank { null }, it.id) }
 
     /**
      * Writes the current images for an existing [entryId]: inserts new ones, updates changed
-     * captions, and applies the order. Reload afterwards marks everything persisted.
+     * captions, and applies the order. Call while holding [writes].
      */
     suspend fun persist(entryId: String) {
         val now = clock.now().toEpochMilliseconds()
         val images = _state.value.images
         val stored = attachments.getForEntry(entryId).associateBy { it.id }
 
-        val toAdd = images.withIndex().filterNot { it.value.persisted }.map { (index, draft) ->
+        val toAdd = images.withIndex().filterNot { it.value.id in stored }.map { (index, draft) ->
             Attachment(draft.id, entryId, draft.relativePath, draft.mimeType, draft.caption.ifBlank { null }, index, now)
         }
         if (toAdd.isNotEmpty()) attachments.add(toAdd)
 
-        images.filter { it.persisted }.forEach { draft ->
+        images.forEach { draft ->
             val row = stored[draft.id] ?: return@forEach
             if (row.caption != draft.caption.ifBlank { null }) {
                 attachments.update(row.copy(caption = draft.caption.ifBlank { null }))
             }
         }
         if (images.isNotEmpty()) attachments.reorder(entryId, images.map { it.id })
-        load(entryId)
+        markPersisted(images.map { it.id }.toSet())
     }
 
     /**
-     * Adopts the rows a brand-new entry stored in its own transaction, matching by the unique
-     * relative path, and keeps any images added since (which the next save will persist). Avoids the
-     * data loss a full reload would cause if an image arrived during creation.
+     * Marks the images a brand-new entry stored in its own transaction as persisted. Any added since
+     * are left for the next save. Call while holding [writes].
      */
-    suspend fun adoptCreated(entryId: String) {
-        val stored = attachments.getForEntry(entryId).associateBy { it.localPath }
-        _state.update { state ->
-            state.copy(
-                images = state.images.map { draft ->
-                    val row = stored[draft.relativePath]
-                    if (!draft.persisted && row != null) draft.copy(id = row.id, persisted = true) else draft
-                },
-            )
-        }
+    suspend fun adoptCreated(entryId: String) =
+        markPersisted(attachments.getForEntry(entryId).map { it.id }.toSet())
+
+    private fun markPersisted(ids: Set<String>) = _state.update { state ->
+        state.copy(images = state.images.map { if (it.id in ids) it.copy(persisted = true) else it })
     }
 
     /** Deletes the files of images that were never saved. For abandoning a never-saved entry. */
