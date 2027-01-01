@@ -99,7 +99,7 @@ private fun ExportStatus(state: ExportState, onDismiss: () -> Unit) {
             buildString {
                 append("Ready to save: $entryCount ")
                 append(if (entryCount == 1) "entry" else "entries")
-                if (mediaCount > 0) append(" and $mediaCount photos")
+                if (mediaCount > 0) append(" and $mediaCount ${if (mediaCount == 1) "photo" else "photos"}")
                 append(".")
                 if (missingMedia.isNotEmpty()) append(" ${missingMedia.size} photo(s) were missing and were left out.")
             }
@@ -143,7 +143,7 @@ private fun ImportStatus(state: ImportState, onDismiss: () -> Unit) {
             val message = buildString {
                 append("Imported $importedEntries ")
                 append(if (importedEntries == 1) "entry" else "entries")
-                if (importedMedia > 0) append(", $importedMedia photos")
+                if (importedMedia > 0) append(", $importedMedia ${if (importedMedia == 1) "photo" else "photos"}")
                 if (importedCollections > 0) append(", $importedCollections collections")
                 if (importedTags > 0) append(", $importedTags tags")
                 append(".")
@@ -175,7 +175,7 @@ private fun ImportPreviewDialog(
             Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
                 val summary = buildList {
                     add("${preview.entryCount} entries")
-                    add("${preview.attachmentCount} photos")
+                    add("${preview.attachmentCount} ${if (preview.attachmentCount == 1) "photo" else "photos"}")
                     add("${preview.collectionCount} collections")
                     add("${preview.tagCount} tags")
                 }.joinToString(" · ")

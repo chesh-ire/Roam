@@ -10,3 +10,15 @@ build/
 .cxx
 local.properties
 xcuserdata/
+
+# Signing material never belongs in Git
+/keystore.properties
+*.jks
+*.keystore
+*.p12
+*.p8
+*.pfx
+*.cer
+*.mobileprovision
+*.provisionprofile
+/iosApp/Local.xcconfig

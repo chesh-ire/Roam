@@ -1,0 +1,7 @@
+// The first three repeat the release identity in gradle.properties; `./gradlew check` compares them.
+PRODUCT_BUNDLE_IDENTIFIER = app.roam.journal
+MARKETING_VERSION = 1.0.0
+CURRENT_PROJECT_VERSION = 1
+
+// Git-ignored. Holds your team: DEVELOPMENT_TEAM = XXXXXXXXXX
+#include? "Local.xcconfig"

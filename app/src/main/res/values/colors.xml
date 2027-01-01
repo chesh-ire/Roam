@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Shown until the first frame: the background of the light and dark themes in :core:designsystem. -->
-    <color name="window_background">#FFF4EFE5</color>
+    <!-- The backgrounds of the light and dark themes in :core:designsystem. -->
+    <color name="paper">#FFF4EFE5</color>
+    <color name="night">#FF151412</color>
+
+    <!-- Shown until the first frame. -->
+    <color name="window_background">@color/paper</color>
+    <color name="ic_launcher_background">@color/paper</color>
 </resources>

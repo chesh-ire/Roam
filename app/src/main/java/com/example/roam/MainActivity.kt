@@ -1,6 +1,8 @@
 package com.example.roam
 
+import android.app.UiModeManager
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -15,15 +17,30 @@ class MainActivity : ComponentActivity() {
         MediaHost.activity = this
         enableEdgeToEdge()
         setContent {
-            App(onDarkThemeChanged = ::matchSystemBars)
+            App(onThemeChanged = ::matchTheme)
         }
     }
 
-    /** The theme chosen in Settings can differ from the system's, which the bar icons follow by default. */
-    private fun matchSystemBars(darkTheme: Boolean) = enableEdgeToEdge(
-        statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { darkTheme },
-        navigationBarStyle = SystemBarStyle.auto(LightScrim, DarkScrim) { darkTheme },
-    )
+    /**
+     * The theme chosen in Settings can differ from the system's, which the bar icons and the window
+     * follow by default. Android 12 and higher also remember it, so that the next launch opens in it.
+     */
+    private fun matchTheme(isDark: Boolean, isChosen: Boolean) {
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { isDark },
+            navigationBarStyle = SystemBarStyle.auto(LightScrim, DarkScrim) { isDark },
+        )
+        window.setBackgroundDrawableResource(if (isDark) R.color.night else R.color.paper)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            getSystemService(UiModeManager::class.java).setApplicationNightMode(
+                when {
+                    !isChosen -> UiModeManager.MODE_NIGHT_AUTO // follows the system
+                    isDark -> UiModeManager.MODE_NIGHT_YES
+                    else -> UiModeManager.MODE_NIGHT_NO
+                },
+            )
+        }
+    }
 
     override fun onDestroy() {
         if (MediaHost.activity === this) MediaHost.activity = null

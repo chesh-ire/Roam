@@ -11,9 +11,12 @@ import com.example.roam.core.domain.preferences.ThemePreference
 import com.example.roam.navigation.RoamNavigation
 import org.koin.compose.koinInject
 
-/** @param onDarkThemeChanged tells the platform which theme is in use, to match what it draws around the app. */
+/**
+ * @param onThemeChanged tells the platform which theme is in use, to match what it draws around the
+ * app: whether it is dark, and whether the user chose it in Settings rather than following the system.
+ */
 @Composable
-fun App(onDarkThemeChanged: (Boolean) -> Unit = {}) {
+fun App(onThemeChanged: (isDark: Boolean, isChosen: Boolean) -> Unit = { _, _ -> }) {
     val preferences = koinInject<PreferencesRepository>()
     val state by preferences.preferences.collectAsState()
     val darkTheme = when (state.theme) {
@@ -21,7 +24,8 @@ fun App(onDarkThemeChanged: (Boolean) -> Unit = {}) {
         ThemePreference.Light -> false
         ThemePreference.Dark -> true
     }
-    LaunchedEffect(darkTheme) { onDarkThemeChanged(darkTheme) }
+    val isChosen = state.theme != ThemePreference.System
+    LaunchedEffect(darkTheme, isChosen) { onThemeChanged(darkTheme, isChosen) }
     RoamTheme(darkTheme = darkTheme) {
         RoamNavigation()
     }
